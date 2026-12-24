@@ -62,7 +62,9 @@ public sealed class MarketBook
         {
             throw new ArgumentException("Providers must match the rule.", nameof(feeds));
         }
-        return PriceValidated(key, policy, feeds, now, preMatch);
+        // A standalone market has no scoring timeline to restrict the live line.
+        return PriceValidated(key, policy, feeds, now,
+            preMatch ? null : DateTimeOffset.MinValue);
     }
 
     /// <summary>
@@ -80,20 +82,20 @@ public sealed class MarketBook
     /// <param name="now">
     /// Instant shared by all evaluations.
     /// </param>
-    /// <param name="preMatch">
-    /// Whether to use the pre-match expiry limit.
+    /// <param name="scoreSince">
+    /// Earliest valid publication for the live score, or null before kickoff.
     /// </param>
     internal MarketState PriceValidated(MarketKey key, PricingRule policy,
-        ImmutableArray<FeedProfile> feeds, DateTimeOffset now, bool preMatch)
+        ImmutableArray<FeedProfile> feeds, DateTimeOffset now, DateTimeOffset? scoreSince)
     {
         var inputs = policy.Sources.Select(source =>
         {
             var profile = feeds.First(f => f.Id == source.Feed);
             var quotes = Quotes(source.Feed, key);
-            int limit = source.MaxAgeMs ?? (preMatch
+            int limit = source.MaxAgeMs ?? (scoreSince is null
                 ? policy.PreMatchAgeLimit(profile, key) : policy.MaxAgeMs);
             string? exclusion = Exclude(profile, source, quotes, key, policy,
-                now, limit);
+                now, limit, scoreSince);
             return new SourceLine(profile.Id, quotes, exclusion, limit);
         }).ToImmutableArray();
         var filtered = Consensus.Filter(inputs, policy.MaxDeviation);
@@ -116,7 +118,7 @@ public sealed class MarketBook
 
     private static string? Exclude(FeedProfile feed, SourceWeight source,
         ImmutableArray<Quote> quotes, MarketKey key, PricingRule policy,
-        DateTimeOffset now, int maxAgeMs)
+        DateTimeOffset now, int maxAgeMs, DateTimeOffset? scoreSince)
     {
         if (feed.Paused)
         {
@@ -133,6 +135,10 @@ public sealed class MarketBook
         if (quotes.Length != key.Size || quotes.Any(q => q.ReceivedAt > now))
         {
             return "Incomplete";
+        }
+        if (scoreSince is { } since && quotes.Any(q => q.SourceTime < since))
+        {
+            return "Awaiting refresh";
         }
         if (quotes.Any(q => q.Suspended))
         {

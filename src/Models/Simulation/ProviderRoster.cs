@@ -37,6 +37,14 @@ public sealed class ProviderRoster
     public bool Contains(FeedId id) => id.Value > 0 && id.Value <= Profiles.Length;
 
     /// <summary>
+    /// Only active members may deliver updates to the board.
+    /// </summary>
+    /// <param name="id">
+    /// Provider that produced an incoming quote.
+    /// </param>
+    public bool CanPublish(FeedId id) => Contains(id) && !Profiles[id.Value - 1].Paused;
+
+    /// <summary>
     /// Replaces the settings of an existing provider without adding a provider.
     /// </summary>
     /// <param name="profile">

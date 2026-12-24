@@ -26,7 +26,7 @@ public sealed record Frame(
         Window is not null && Window.Covers(Time) && !Updates.IsDefault;
 
     /// <summary>
-    /// Filters future arrivals, retired matches and prices from a previous phase.
+    /// Filters future arrivals, retired matches and prices for an earlier score.
     /// </summary>
     /// <param name="quote">
     /// Arrival to check against the frame clock and visible fixtures.
@@ -39,7 +39,7 @@ public sealed record Frame(
             return false;
         }
         var fixture = Window.Fixtures.FirstOrDefault(f => f.Id == quote.Key.Fixture);
-        return fixture is not null
-            && (Time < fixture.Kickoff || quote.SourceTime >= fixture.Kickoff);
+        return fixture is not null && (fixture.CurrentScoreSince(Time) is not { } since
+            || quote.SourceTime >= since);
     }
 }

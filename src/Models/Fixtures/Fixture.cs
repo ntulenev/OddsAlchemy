@@ -87,6 +87,30 @@ public sealed record Fixture(
         return new(home, away);
     }
 
+    /// <summary>
+    /// Returns kickoff or the most recent goal, or null before the match starts.
+    /// Prices published before this instant describe a different match state.
+    /// </summary>
+    /// <param name="now">
+    /// Snapshot time used to exclude future goals.
+    /// </param>
+    internal DateTimeOffset? CurrentScoreSince(DateTimeOffset now)
+    {
+        if (now < Kickoff)
+        {
+            return null;
+        }
+        for (int i = Goals.Length - 1; i >= 0; i--)
+        {
+            var scoredAt = Kickoff + Goals[i].Minute;
+            if (scoredAt <= now)
+            {
+                return scoredAt;
+            }
+        }
+        return Kickoff;
+    }
+
     private static ImmutableArray<Goal> ValidateTimeline(ImmutableArray<Goal> goals)
     {
         if (goals.IsDefault)

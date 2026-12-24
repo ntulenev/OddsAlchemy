@@ -77,6 +77,64 @@ public sealed class PricingBoundaryTests
         Assert.Equal("Incomplete", result.Inputs[1].Exclusion);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(101)]
+    public void ConsensusPreservesExcludedProvidersAndNeverDividesByBadOdds(int odds)
+    {
+        var feeds = new ProviderRoster(4).Profiles;
+        var rule = PricingRule.Create(Market.Winner, feeds) with
+        {
+            Strategy = Strategy.Blend,
+            MaxDeviation = 5,
+            MinSources = 3
+        };
+        var book = new MarketBook();
+        foreach (var feed in feeds)
+        {
+            for (int i = 0; i < _key.Size; i++)
+            {
+                decimal price = feed == feeds[0] && i == 0 ? odds : 3m;
+                Assert.True(book.Accept(new(feed.Id, _key, i, price, _now, _now,
+                    1, false)));
+            }
+        }
+
+        var line = book.Evaluate(_key, rule, feeds, _now);
+
+        Assert.Equal("Outlier", line.Inputs[0].Exclusion);
+        Assert.Null(line.Inputs[0].Deviation);
+        Assert.All(line.Inputs.Skip(1), input => Assert.Equal(0m, input.Deviation));
+        Assert.Equal<FeedId>([new(2), new(3), new(4)], line.Selected);
+        Assert.Equal<decimal>([3, 3, 3], line.Prices);
+    }
+
+    [Theory]
+    [InlineData(Market.Winner)]
+    [InlineData(Market.Total25)]
+    public void FullTimeClosesEvenFreshLinesInTheRuleAndExplanation(Market market)
+    {
+        var fixture = new Fixture(new(1), "Home", "Away", "La Liga", .4, .3, _now, []);
+        var key = new MarketKey(fixture.Id, market);
+        var recipe = Recipe.CreateDefault(market, _feeds);
+        var last = fixture.End.AddTicks(-1);
+        var book = new MarketBook();
+        for (int i = 0; i < key.Size; i++)
+        {
+            var quote = new Quote(new(1), key, i, key.Size, last, last, 1, false);
+            Assert.True(book.Accept(quote));
+        }
+
+        Assert.NotEmpty(recipe.Evaluate(fixture, book, _feeds, last).Prices);
+        Assert.Empty(recipe.Evaluate(fixture, book, _feeds, fixture.End).Prices);
+        var result = recipe.Explain(fixture, book, _feeds, fixture.End)[^1].Result;
+        Assert.NotNull(result);
+        Assert.Empty(result.Prices);
+        Assert.Equal("Match finished.", result.Reason);
+        Assert.All(result.Inputs, input => Assert.Equal("Decided", input.Exclusion));
+    }
+
     private static readonly DateTimeOffset _now = DateTimeOffset.UnixEpoch;
     private static readonly MarketKey _key = new(new(1), Market.Winner);
     private static readonly ImmutableArray<FeedProfile> _feeds =
