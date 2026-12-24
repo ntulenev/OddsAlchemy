@@ -19,7 +19,7 @@ public sealed class CompositionTests
         var processor = first.Services.GetRequiredService<IFrameProcessor>();
 
         var atlas = processor.Feeds[0];
-        Assert.True(providers.TryConfigure(atlas with { Paused = true }));
+        Assert.NotNull(providers.Configure(atlas with { Paused = true }));
         Assert.True(processor.Feeds[0].Paused);
         Assert.True(board.Read(false).Feeds[0].Paused);
         Assert.False(second.Services.GetRequiredService<IBoardReader>()

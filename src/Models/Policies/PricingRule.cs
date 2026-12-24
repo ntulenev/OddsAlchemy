@@ -58,17 +58,15 @@ public sealed record PricingRule(
     /// <summary>
     /// Checks eligibility settings, complete priority order and weight limits.
     /// </summary>
-    /// <param name="feeds">
-    /// Available sources for the current session.
-    /// </param>
-    public bool IsValid(ImmutableArray<FeedProfile> feeds) =>
+    public bool IsValid =>
         Enum.IsDefined(Market) && Enum.IsDefined(Strategy)
         && MaxAgeMs is >= MIN_AGE and <= MAX_LIVE_AGE
         && PreMatchMaxAgeMs is null or >= MIN_AGE and <= MAX_AGE
         && MinQuality is >= 0 and <= FeedProfile.MAX_QUALITY
-        && !Sources.IsDefault && Sources.Length == feeds.Length
+        && !Sources.IsDefaultOrEmpty && Sources.Length <= SimulationOptions.MAX_FEEDS
         && Sources.All(s => s is
         {
+            Feed.Value: > 0,
             Weight: >= 0 and <= MAX_WEIGHT,
             MaxAgeMs: null or >= MIN_AGE and <= MAX_AGE,
             MaxOverround: null or >= 0 and <= MAX_OVERROUND
@@ -78,7 +76,7 @@ public sealed record PricingRule(
         && MaxLatencyMs is >= 0 and <= MAX_LATENCY
         && MarginPercent is null or >= 0 and <= MAX_MARGIN
         && (When is null || When.IsValid)
-        && Sources.Select(s => s.Feed).ToHashSet().SetEquals(feeds.Select(f => f.Id));
+        && Sources.Select(s => s.Feed).Distinct().Count() == Sources.Length;
 
     /// <summary>
     /// Allows time to publish every required outcome before the next kickoff.

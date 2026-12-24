@@ -24,9 +24,9 @@ public sealed class OddsEngine : IOddsEngine
         ArgumentNullException.ThrowIfNull(options);
         _feeds = [.. Enumerable.Range(1, options.Value.FeedCount)
             .Select(i => FeedProfile.Create(new(i)))];
-        _recent = _feeds.ToDictionary(f => f.Id, _ => new Queue<Quote>());
-        _policies = [.. Enum.GetValues<Market>().Select(m =>
-            new Recipe(m, [PricingRule.Create(m, _feeds)]))];
+        _history = new(_feeds);
+        _policies = [.. Enum.GetValues<Market>()
+            .Select(m => Recipe.CreateDefault(m, _feeds))];
     }
 
     /// <inheritdoc />
@@ -47,28 +47,26 @@ public sealed class OddsEngine : IOddsEngine
         ArgumentNullException.ThrowIfNull(frame);
         lock (_gate)
         {
+            if (_window is not null && frame.Time < _now)
+            {
+                return;
+            }
             _now = frame.Time;
             if (_window != frame.Window)
             {
                 _window = frame.Window;
                 _book = new MarketBook();
                 _markets = [];
-                _history.Clear();
-                foreach (var queue in _recent.Values)
-                {
-                    queue.Clear();
-                }
+                _history = new(_feeds);
             }
             foreach (var quote in frame.Updates)
             {
-                if (_book.Accept(quote))
+                if (quote.ReceivedAt <= _now && quote.Feed.Value > 0
+                    && quote.Feed.Value <= _feeds.Length
+                    && frame.Window.Fixtures.Any(f => f.Id == quote.Key.Fixture)
+                    && _book.Accept(quote))
                 {
-                    var events = _recent[quote.Feed];
-                    events.Enqueue(quote);
-                    if (events.Count > RECENT_PER_FEED)
-                    {
-                        _ = events.Dequeue();
-                    }
+                    _history.Record(quote);
                 }
             }
             Reprice();
@@ -80,13 +78,13 @@ public sealed class OddsEngine : IOddsEngine
     {
         lock (_gate)
         {
-            var changes = history ? _history : _history.Reverse()
-                .TakeWhile(c => _now - c.Time <= _overlap).Reverse();
-            return new(_revision, _now, Window, _feeds, _policies, _markets,
-                [.. changes], [.. _recent.Values.SelectMany(q => q)
-                    .OrderByDescending(q => q.ReceivedAt)]);
+            return Snapshot(history);
         }
     }
+
+    private DemoSnapshot Snapshot(bool history) =>
+        new(_revision, _now, Window, _feeds, _policies, _markets,
+            _history.Changes(_now, history), _history.Recent());
 
     /// <inheritdoc />
     public ImmutableArray<Comparison>? Preview(Recipe policy)
@@ -94,7 +92,7 @@ public sealed class OddsEngine : IOddsEngine
         ArgumentNullException.ThrowIfNull(policy);
         lock (_gate)
         {
-            if (!policy.IsValid(_feeds))
+            if (!policy.Supports(_feeds))
             {
                 return null;
             }
@@ -108,46 +106,46 @@ public sealed class OddsEngine : IOddsEngine
     }
 
     /// <inheritdoc />
-    public bool TryApply(Recipe policy)
+    public DemoSnapshot? Apply(Recipe policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
         lock (_gate)
         {
-            if (!policy.IsValid(_feeds))
+            if (!policy.Supports(_feeds))
             {
-                return false;
+                return null;
             }
             _policies = _policies.SetItem((int)policy.Market, policy);
             Reprice();
-            return true;
+            return Snapshot(false);
         }
     }
 
     /// <inheritdoc />
-    public bool TryConfigure(FeedProfile profile)
+    public DemoSnapshot? Configure(FeedProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
         lock (_gate)
         {
             int index = profile.Id.Value - 1;
-            if (!profile.IsValid || index < 0 || index >= _feeds.Length
-                || profile.Name != _feeds[index].Name)
+            if (index < 0 || index >= _feeds.Length)
             {
-                return false;
+                return null;
             }
             _feeds = _feeds.SetItem(index, profile);
             Reprice();
-            return true;
+            return Snapshot(false);
         }
     }
 
     /// <inheritdoc />
-    public void ResetProfiles()
+    public DemoSnapshot ResetProfiles()
     {
         lock (_gate)
         {
             _feeds = [.. _feeds.Select(feed => FeedProfile.Create(feed.Id))];
             Reprice();
+            return Snapshot(false);
         }
     }
 
@@ -166,30 +164,18 @@ public sealed class OddsEngine : IOddsEngine
             {
                 var state = Evaluate(fixture, policy);
                 var last = _markets.Length == 0 ? null : _markets[next.Count];
-                if (last is null || !state.Prices.SequenceEqual(last.Prices)
-                    || !state.Selected.SequenceEqual(last.Selected))
-                {
-                    _history.Enqueue(new(state.Key, _now, state.Prices, state.Selected));
-                }
+                _history.Record(state, last, _now);
                 next.Add(state);
             }
-        }
-        while (_history.TryPeek(out var oldest) && _now - oldest.Time > _retention)
-        {
-            _ = _history.Dequeue();
         }
         _markets = next.ToImmutable();
         _revision++;
     }
 
-    private const int RECENT_PER_FEED = 15;
-    private static readonly TimeSpan _retention = TimeSpan.FromMinutes(3);
-    private static readonly TimeSpan _overlap = TimeSpan.FromSeconds(2);
     private readonly Lock _gate = new();
     private MarketBook _book = new();
     private MatchWindow? _window;
-    private readonly Dictionary<FeedId, Queue<Quote>> _recent;
-    private readonly Queue<PriceChange> _history = [];
+    private BoardHistory _history;
     private ImmutableArray<FeedProfile> _feeds;
     private ImmutableArray<Recipe> _policies;
     private ImmutableArray<MarketState> _markets = [];

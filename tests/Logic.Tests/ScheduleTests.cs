@@ -40,7 +40,8 @@ public sealed class ScheduleTests
         var match = window.Fixtures[0] with
         {
             Goals = [new(TimeSpan.FromMinutes(10), true),
-                new(TimeSpan.FromMinutes(20), false), new(TimeSpan.FromMinutes(30), true)]
+                new(TimeSpan.FromMinutes(20), false),
+                new(TimeSpan.FromMinutes(30), true)]
         };
         Assert.Equal(new Score(0, 0), match.ScoreAt(_start.AddMinutes(9)));
         Assert.Equal(new Score(1, 0), match.ScoreAt(_start.AddMinutes(10)));

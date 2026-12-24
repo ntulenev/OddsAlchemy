@@ -52,8 +52,9 @@ public sealed record TickDto(
     public static TickDto FromDomain(Quote quote)
     {
         ArgumentNullException.ThrowIfNull(quote);
-        return new(quote.Feed.Value, quote.Key.Fixture.Value, quote.Key.Market.ToString(),
-            quote.Outcome, quote.Odds, quote.SourceTime.ToUnixTimeMilliseconds(),
+        return new(quote.Feed.Value, quote.Key.Fixture.Value,
+            quote.Key.Market.ToString(), quote.Outcome, quote.Odds,
+            quote.SourceTime.ToUnixTimeMilliseconds(),
             quote.ReceivedAt.ToUnixTimeMilliseconds(), quote.Sequence, quote.Suspended);
     }
 }

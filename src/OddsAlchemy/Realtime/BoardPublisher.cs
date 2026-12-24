@@ -48,7 +48,8 @@ internal sealed class BoardPublisher : BackgroundService
             try
             {
                 var response = BoardDto.FromDomain(_reader.Read(history: false));
-                await _hub.Clients.All.SendAsync(BoardDto.EVENT, response, stoppingToken);
+                await _hub.Clients.All.SendAsync(BoardDto.EVENT, response,
+                    stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {

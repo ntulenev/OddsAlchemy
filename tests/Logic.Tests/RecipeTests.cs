@@ -33,22 +33,22 @@ public sealed class RecipeTests
             Strategy = Strategy.Blend,
             MarginPercent = 5
         };
-        var recipe = new Recipe(Market.Winner, [live, upcoming, basic]);
+        var recipe = Recipe.TryCreate(Market.Winner, [live, upcoming, basic]);
+        Assert.NotNull(recipe);
         var draft = engine.Preview(recipe)!.Value;
         Assert.Equal(2, draft[0].Draft.RuleIndex);
         Assert.Equal(1, draft[1].Draft.RuleIndex);
         Assert.InRange(draft[1].Draft.Prices.Sum(p => 1 / p), 1.04m, 1.06m);
         Assert.Equal(published.Revision, engine.Read(false).Revision);
-        Assert.True(engine.TryApply(recipe with
-        {
-            Rules = [live with { ContinueOnFailure = false }, upcoming, basic]
-        }));
-        Assert.Empty(engine.Read(false).Markets[0].Prices);
-        Assert.False(engine.TryApply(recipe with { Rules = [live] }));
-        Assert.False(engine.TryApply(recipe with
-        {
-            Rules = [live with { When = condition with { FromMinute = 70 } }, basic]
-        }));
+        var stop = Recipe.TryCreate(Market.Winner,
+            [live with { ContinueOnFailure = false }, upcoming, basic]);
+        Assert.NotNull(stop);
+        var applied = engine.Apply(stop);
+        Assert.NotNull(applied);
+        Assert.Empty(applied.Markets[0].Prices);
+        Assert.Null(Recipe.TryCreate(Market.Winner, [live]));
+        Assert.Null(Recipe.TryCreate(Market.Winner,
+            [live with { When = condition with { FromMinute = 70 } }, basic]));
         var fixture = frame.Window.Fixtures[0] with { Goals = [] };
         Assert.True(condition.Matches(fixture, _start.AddMinutes(69)));
         Assert.False(condition.Matches(fixture, _start.AddMinutes(70)));

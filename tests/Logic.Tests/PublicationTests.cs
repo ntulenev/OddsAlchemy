@@ -26,12 +26,10 @@ public sealed class PublicationTests
     public void LiveAndUpcomingMatchesFollowIndependentProviderIntervals()
     {
         var sim = new MatchSimulation(_start, new Random(17));
-        var atlas = FeedProfile.Create(new(1)) with { LatencyMs = 0 };
-        var beacon = FeedProfile.Create(new(2)) with
-        {
-            LatencyMs = 0,
-            PreMatchIntervalSeconds = 10
-        };
+        var atlas = FeedProfile.Create(new(1)).WithSettings(0, 750, 30, 98,
+            partial: false, paused: false)!;
+        var beacon = FeedProfile.Create(new(2)).WithSettings(0, 1000, 10, 94,
+            partial: false, paused: false)!;
         Frame Advance(DateTimeOffset now)
         {
             return sim.Advance(now, [atlas, beacon]);
@@ -59,7 +57,7 @@ public sealed class PublicationTests
         Assert.Equal(10, next.Updates.Length);
         Assert.All(next.Updates, q => Assert.Equal(atlas.Id, q.Feed));
 
-        atlas = atlas with { PreMatchIntervalSeconds = 2 };
+        atlas = atlas.WithSettings(0, 750, 2, 98, false, false)!;
         var changed = Advance(_start.AddSeconds(32));
         Assert.Equal(10, changed.Updates.Count(q => q.Key.Fixture != live));
         Assert.Contains(changed.Updates, q => q.Key.Fixture == live);
@@ -69,7 +67,8 @@ public sealed class PublicationTests
     public void GoalsLeaveUpcomingPublicationsAndPendingDeliveriesAlone()
     {
         var sim = new MatchSimulation(_start, new Random(17));
-        var feed = FeedProfile.Create(new(1)) with { LatencyMs = 500 };
+        var feed = FeedProfile.Create(new(1)).WithSettings(500, 750, 30, 98,
+            partial: false, paused: false)!;
         var initial = sim.Advance(_start, [feed]);
         var match = initial.Window.Fixtures[0];
         var goal = _start + match.Goals[0].Minute;
@@ -122,7 +121,7 @@ public sealed class PublicationTests
         engine.Process(sim.Advance(_start.AddSeconds(1), engine.Feeds));
         var state = engine.Read(false);
         var rule = state.Policies[0].Rules[0] with { PreMatchMaxAgeMs = 500 };
-        var draft = engine.Preview(new(Market.Winner, [rule]))!.Value;
+        var draft = engine.Preview(Recipe.TryCreate(Market.Winner, [rule])!)!.Value;
         Assert.NotEmpty(draft[0].Draft.Prices);
         Assert.All(draft.Skip(1), line =>
         {
