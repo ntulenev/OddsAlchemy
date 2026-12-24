@@ -236,6 +236,9 @@ legend, h3 { font-size: 15px; font-weight: 600; }
 .brand em { color: var(--gold); font-style: normal; }
 .demo { display: flex; align-items: center; gap: 5px; background: #483868; color: #efb1de; border-color: #76538e; }
 .demo svg { width: 13px; }
+.page-heading > .row { flex-wrap: wrap; }
+#version { letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: var(--text); }
+#version:empty { display: none; }
 .age-meter { margin: auto 22px 18px; padding-top: 15px; font-size: 12px; color: var(--muted); }
 .age-meter > div:first-child, .forecast { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .track { background: #484868; height: 4px; border-radius: 2px; margin-top: 8px; overflow: hidden; }

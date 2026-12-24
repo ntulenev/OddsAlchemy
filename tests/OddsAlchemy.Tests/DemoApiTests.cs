@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Reflection;
 
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,20 @@ namespace OddsAlchemy.Tests;
 
 public sealed class DemoApiTests
 {
+    [Fact]
+    public async Task BoardIdentifiesTheRunningReleaseAsync()
+    {
+        await using var app = new WebApplicationFactory<Program>();
+        using var client = app.CreateClient();
+        var board = await WaitForSimulationAsync(client);
+        var version = typeof(Program).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+
+        Assert.NotNull(version);
+        Assert.Equal(version.InformationalVersion.Split('+')[0], board.Version);
+        Assert.Matches(@"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$", board.Version);
+    }
+
     [Theory]
     [InlineData("odds.example.test:5076")]
     [InlineData("192.0.2.10:5076")]

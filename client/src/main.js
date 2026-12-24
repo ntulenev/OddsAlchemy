@@ -97,6 +97,7 @@ function createWorkspace({ document, window, fetch }) {
     const response = await fetch('/api/board', { cache: 'no-store' });
     if (!response.ok) throw new Error('Unable to load prices.');
     const data = await response.json();
+    $('#version').textContent = data.version ? 'v' + data.version : '';
     const welcome = !current && claimFirstVisit(window);
     if (welcome && !window.location.hash) {
       window.history.replaceState(window.history.state, '', links[0].hash);
