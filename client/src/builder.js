@@ -1,6 +1,6 @@
 import { badge, icon } from './ui.js';
 import { strategy } from './history.js';
-import { condition, preset, title, validation } from './recipes.js';
+import { condition, preset, recipeKey, title, validation } from './recipes.js';
 import { createPreview } from './preview.js';
 
 const limit = 12;
@@ -28,7 +28,7 @@ function sourceRow(source, index, feeds) {
   const feed = feeds.find(f => f.id === source.id);
   return `<div class="order-row" data-source="${index}">
     <input type="checkbox" aria-label="Enable ${feed.name}" data-key="enabled" ${source.weight ? 'checked' : ''}>
-    <strong>${badge(feed)}</strong><small>Quality ${feed.quality}</small>
+    <strong>${badge(feed)}</strong><small data-quality="${feed.id}">Quality ${feed.quality}</small>
     <input type="range" min="0" max="100" data-key="slider" aria-label="${feed.name} contribution" value="${source.weight}">
     <input type="number" data-key="weight" aria-label="${feed.name} weight" value="${source.weight}" required min="0" max="100">
     ${action('earlier', 'ArrowUp', 'Move ' + feed.name + ' up', index === 0)}
@@ -39,17 +39,36 @@ function sourceRow(source, index, feeds) {
 export function createBuilder($, fetch, notify, getData, save, applied) {
   const preview = createPreview($, fetch);
   const drafts = new Map();
+  const activePolicy = market => getData().policies.find(p => p.market === market);
   let recipe;
   let index;
+  let published;
+  let saving;
 
   function open(market, discard = false) {
     if (discard) drafts.delete(market);
-    const active = getData().policies.find(p => p.market === market);
+    const active = activePolicy(market);
+    published = recipeKey(active);
     const draft = drafts.get(market);
     recipe = draft && draft.rules[0].sources.length === getData().feeds.length
       ? draft : structuredClone(active);
     $('#rule-market').value = market;
     edit(0);
+  }
+
+  function sync(fixturesChanged) {
+    const current = recipeKey(activePolicy(recipe.market));
+    const rulesChanged = current !== published;
+    if (rulesChanged && !drafts.has(recipe.market) && saving !== recipe) return open(recipe.market);
+    published = current;
+    if (rulesChanged || fixturesChanged) refresh();
+
+    // Keep the focused input and its unfinished value intact on provider updates.
+    for (const feed of getData().feeds) {
+      const label = $('#order [data-quality="' + feed.id + '"]');
+      const text = 'Quality ' + feed.quality;
+      if (label.textContent !== text) label.textContent = text;
+    }
   }
 
   function edit(i) {
@@ -106,8 +125,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
   }
 
   function refresh() {
-    const active = getData().policies.find(p => p.market === recipe.market);
-    const changed = JSON.stringify(active) !== JSON.stringify(recipe);
+    const changed = published !== recipeKey(recipe);
     if (changed) drafts.set(recipe.market, recipe);
     else drafts.delete(recipe.market);
     $('#draft-status').textContent = changed ? 'Unpublished draft' : 'Published rules';
@@ -200,16 +218,29 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
     refresh();
   };
 
-  $('#rules').onsubmit = event => {
+  $('#rules').onsubmit = async event => {
     event.preventDefault();
+    if (saving) return;
     const error = validation(recipe.rules);
     if (error) return notify(error, true);
-    const market = recipe.market;
-    save('rules', recipe, () => {
-      drafts.delete(market);
-      notify('Market rules applied.');
-      applied(market);
-    });
+    const submitted = recipe;
+    const { market } = submitted;
+    const sent = recipeKey(submitted);
+    const apply = $('#rules [type="submit"]');
+    saving = submitted;
+    apply.disabled = true;
+    try {
+      await save('rules', submitted, () => {
+        if (recipeKey(activePolicy(market)) !== sent) return notify('Newer rules are already published.');
+        notify('Market rules applied.');
+        if (recipeKey(submitted) !== sent) return;
+        if (drafts.get(market) === submitted) drafts.delete(market);
+        if (recipe === submitted && !$('#builder').hidden) applied(market);
+      });
+    } finally {
+      saving = undefined;
+      apply.disabled = false;
+    }
   };
-  return { open, refresh, stop: preview.stop };
+  return { open, sync, stop: preview.stop };
 }

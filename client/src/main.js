@@ -44,14 +44,14 @@ function createWorkspace({ document, window, fetch }) {
     const data = frozen?.data ?? current;
     const [active] = data.fixtures;
     if (!data.fixtures.some(f => f.id === view.fixture)) view.fixture = active.id;
-    if ($('#fixture').dataset.live !== String(active.id)) {
+    const fixturesChanged = $('#fixture').dataset.live !== String(active.id);
+    if (fixturesChanged) {
       $('#fixture').dataset.live = active.id;
       const options = data.fixtures.map(f => {
         const status = f.id === active.id ? 'Live' : 'Pre-match · ' + clock(f.kickoff) + ' UTC';
         return `<option value="${f.id}">${f.home} vs ${f.away} · ${status}</option>`;
       }).join('');
       $('#fixture').innerHTML = $('#compare-fixture').innerHTML = options;
-      if (page === 'builder' && !initialize) builder.refresh();
     }
     $('#clock').textContent = clock(data.at) + ' UTC';
     $('#live').textContent = !ready ? 'Connecting' : frozen ? 'Paused' : 'Live';
@@ -59,7 +59,10 @@ function createWorkspace({ document, window, fetch }) {
     $('#freeze').innerHTML = frozen ? icon('Play', 15) + 'Resume view' : icon('Pause', 15) + 'Pause view';
     if (page === 'output') output($, data, view, frozen?.series ?? series);
     if (page === 'inputs') inputs($, data, view);
-    if (page === 'builder' && initialize) builder.open(view.market);
+    if (page === 'builder') {
+      if (initialize) builder.open(view.market);
+      else builder.sync(fixturesChanged);
+    }
     if (page === 'providers') profiles($, data, !$('#profiles').childElementCount);
   }
 

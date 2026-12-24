@@ -71,6 +71,84 @@ test('draft rules preview suspensions, validate weights and apply without restar
   await expect(page.locator('#reason')).toContainText('Atlas selected');
 });
 
+test('the builder follows another viewer’s rules while protecting a local draft', async ({ page, context }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  const quality = page.getByLabel('Minimum quality');
+  await expect(quality).toHaveValue('0');
+  const other = await context.newPage();
+  await other.goto('/#/builder');
+  async function publish(value) {
+    await other.getByLabel('Minimum quality').fill(value);
+    await other.getByRole('button', { name: 'Apply rules' }).click();
+    await expect(other.locator('#output')).toBeVisible();
+  }
+  await publish('25');
+  await expect(quality).toHaveValue('25');
+  await expect(page.locator('#draft-status')).toHaveText('Published rules');
+
+  await quality.fill('42');
+  await other.getByRole('link', { name: 'Edit rules' }).click();
+  await publish('100');
+  const preview = page.locator('#preview article').first();
+  await preview.getByRole('button', { name: 'Compare inputs' }).click();
+  await expect(preview.locator('.inspection')).toContainText('Suspended');
+  await expect(quality).toHaveValue('42');
+  await expect(page.locator('#draft-status')).toContainText('Unpublished draft');
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(quality).toHaveValue('100');
+});
+
+test('a late save response keeps edits made after clicking Apply', async ({ page }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  const quality = page.getByLabel('Minimum quality');
+  await quality.fill('25');
+  const pending = Promise.withResolvers();
+  await page.route('**/api/rules', route => pending.resolve(route), { times: 1 });
+  await page.getByRole('button', { name: 'Apply rules' }).click();
+  const save = await pending.promise;
+  await quality.fill('42');
+  await save.continue();
+  await expect(page.locator('#message')).toContainText('Market rules applied.');
+  await expect(page.locator('#builder')).toBeVisible();
+  await page.getByRole('link', { name: 'Input Odds', exact: true }).click();
+  await page.getByRole('link', { name: 'Rule Builder' }).click();
+  await expect(quality).toHaveValue('42');
+  await expect(page.locator('#draft-status')).toContainText('Unpublished draft');
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(quality).toHaveValue('25');
+});
+
+test('provider quality updates leave the focused draft field intact', async ({ page, request }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  const quality = page.getByLabel('Minimum quality');
+  await quality.fill('42');
+  const board = await (await request.get('/api/board')).json();
+  const response = await request.put('/api/feeds', { data: { ...board.feeds[0], quality: 81 } });
+  expect(response.ok()).toBe(true);
+  await expect(page.locator('#order .order-row').first()).toContainText('Quality 81');
+  await expect(quality).toBeFocused();
+  await expect(quality).toHaveValue('42');
+});
+
+test('a rejected save leaves the draft ready to retry', async ({ page }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  const quality = page.getByLabel('Minimum quality');
+  await quality.fill('55');
+  await page.route('**/api/rules', route =>
+    route.fulfill({ status: 400, json: { detail: 'Rule rejected.' } }), { times: 1 });
+  const apply = page.getByRole('button', { name: 'Apply rules' });
+  await apply.click();
+  await expect(page.locator('#message')).toHaveText('Rule rejected.');
+  await expect(page.locator('#draft-status')).toContainText('Unpublished draft');
+  await expect(quality).toHaveValue('55');
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await expect(page.locator('#output')).toBeVisible();
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  await expect(quality).toHaveValue('55');
+  await expect(page.locator('#draft-status')).toHaveText('Published rules');
+});
+
 test('late inputs become stale, reset recovers, and filters follow the selected fixture', async ({ page }) => {
   await page.getByRole('link', { name: 'Data Providers Setup' }).click();
   const atlas = page.locator('form.profile').first();

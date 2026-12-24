@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { condition, preset, title, validation } from '../src/recipes.js';
+import { condition, preset, recipeKey, title, validation } from '../src/recipes.js';
 
 const feeds = Array.from({ length: 8 }, (_, i) => ({ id: i + 1 }));
 
@@ -51,4 +51,22 @@ test('late-game labels describe the actual conditions and preserve fallback orde
   ]);
   Object.assign(rules[0].when, { league: 'Serie A', score: 'AwayLeads', minGoals: 2 });
   assert.equal(title(rules[0]), 'Live · Serie A · 70–90′ · Away leads · 2+ goals');
+});
+
+test('draft comparison ignores optional nulls and property order but preserves priorities and zeros', () => {
+  const draft = { market: 'Winner', rules: preset('phase', feeds.slice(0, 3)) };
+  const key = recipeKey(draft);
+  const published = { rules: structuredClone(draft.rules), market: 'Winner' };
+  const sources = published.rules[0].sources;
+  sources[0].maxOverround = null;
+  published.rules[0].maxDeviation = null;
+  assert.equal(recipeKey(published), key);
+  sources[0].maxOverround = 0;
+  assert.notEqual(recipeKey(published), key);
+  sources[0].maxOverround = null;
+  sources.reverse();
+  assert.notEqual(recipeKey(published), key);
+  sources.reverse();
+  published.rules.reverse();
+  assert.notEqual(recipeKey(published), key);
 });

@@ -2,6 +2,16 @@ export const condition = (live = true) => ({
   live, league: null, fromMinute: 0, toMinute: 90, minGoals: 0, score: 'Any'
 });
 
+// Presets can omit optional limits that the server returns as null.
+// Object field order is irrelevant, but rule order and provider order matter.
+export function recipeKey(recipe) {
+  return JSON.stringify(recipe, (_, value) => {
+    if (value === null) return undefined;
+    if (typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+  });
+}
+
 export function preset(name, feeds) {
   const sources = feeds.map((feed, i) => ({ id: feed.id, weight: [60, 30][i] ?? 10 }));
   const base = { strategy: 'Priority', sources, minQuality: 0, maxAgeMs: 4000, preMatchMaxAgeMs: null,
