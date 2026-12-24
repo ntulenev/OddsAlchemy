@@ -12,7 +12,11 @@ namespace Transport;
 /// <param name="Exclusion">
 /// Reason the input could not be used.
 /// </param>
+/// <param name="MaxAgeMs">
+/// Effective freshness limit in milliseconds, or null for a closed market.
+/// </param>
 public sealed record InputDto(
     int Id,
     TickDto[] Quotes,
-    string? Exclusion);
+    string? Exclusion,
+    int? MaxAgeMs);

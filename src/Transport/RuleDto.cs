@@ -9,7 +9,7 @@ namespace Transport;
 /// Name of the pricing method.
 /// </param>
 /// <param name="MaxAgeMs">
-/// Acceptable source age in milliseconds.
+/// Acceptable live source age in milliseconds.
 /// </param>
 /// <param name="MinQuality">
 /// Quality floor across all providers.
@@ -35,6 +35,9 @@ namespace Transport;
 /// <param name="MaxDeviation">
 /// Optional allowed probability deviation in percentage points.
 /// </param>
+/// <param name="PreMatchMaxAgeMs">
+/// Pre-match age limit in milliseconds, or null for automatic expiry.
+/// </param>
 public sealed record RuleDto(
     string Strategy,
     int MaxAgeMs,
@@ -45,7 +48,8 @@ public sealed record RuleDto(
     decimal? MarginPercent,
     ConditionDto? When,
     bool ContinueOnFailure,
-    decimal? MaxDeviation)
+    decimal? MaxDeviation,
+    int? PreMatchMaxAgeMs = null)
 {
     /// <summary>
     /// Converts named filters to a typed rule and copies all input weights.
@@ -76,7 +80,7 @@ public sealed record RuleDto(
             [.. Sources.Select(s => new SourceWeight(new(s.Id), s.Weight,
                 s.MaxAgeMs, s.MaxOverround))],
             MinSources, MaxLatencyMs, MarginPercent, condition, ContinueOnFailure,
-            MaxDeviation);
+            MaxDeviation, PreMatchMaxAgeMs);
     }
 
     /// <summary>
@@ -94,6 +98,6 @@ public sealed record RuleDto(
             policy.MinSources, policy.MaxLatencyMs, policy.MarginPercent,
             policy.When is { } w ? new(w.Live, w.League, w.FromMinute, w.ToMinute,
                 w.MinGoals, w.Score.ToString()) : null, policy.ContinueOnFailure,
-            policy.MaxDeviation);
+            policy.MaxDeviation, policy.PreMatchMaxAgeMs);
     }
 }

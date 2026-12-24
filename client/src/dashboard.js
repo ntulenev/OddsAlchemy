@@ -59,7 +59,7 @@ export function output($, data, view, history) {
   const selected = line.selected.map(id => feedOf(data, id).name);
   const critical = line.inputs.filter(i => line.selected.includes(i.id)).map(input => ({
     age: inputAge(input, data.at),
-    limit: rule.sources.find(s => s.id === input.id).maxAgeMs ?? rule.maxAgeMs
+    limit: input.maxAgeMs
   })).sort((a, b) => b.age / b.limit - a.age / a.limit)[0];
   $('#age').textContent = critical ? duration(critical.age) + ' / ' + duration(critical.limit) : '—';
   $('#fill').style.width = (critical ? 100 * critical.age / critical.limit : 0) + '%';
@@ -105,6 +105,7 @@ export function inputs($, data, view) {
   const line = lineOf(data, view);
   $('#compare-fixture').value = view.fixture;
   $('#compare-market').value = view.market;
+  const live = fixtureOf(data, view.fixture).kickoff <= data.at;
   const labels = outcomes(line.market);
   const rows = line.inputs.map(input => {
     const feed = feedOf(data, input.id);
@@ -112,14 +113,15 @@ export function inputs($, data, view) {
     return '<tr>' + cells([
       `<strong>${badge(feed)}</strong>`,
       ...labels.map((_, i) => price(input.quotes.find(q => q.outcome === i)?.odds)),
+      live ? feed.intervalMs + ' ms' : feed.preMatchIntervalSeconds + ' s',
       latency(input), age == null ? '—' : duration(age),
       feed.quality, input.quotes.length + ' / ' + labels.length, status(line, input)
     ]) + '</tr>';
   });
-  rows.push('<tr class="current">' + cells(['Synthetic output', ...labels.map((_, i) => price(line.prices[i])),
-    '—', outputAge(line, data.at), '—', line.prices.length + ' / ' + labels.length,
+  rows.push('<tr class="current">' + cells(['Synthetic Odds', ...labels.map((_, i) => price(line.prices[i])),
+    '—', '—', outputAge(line, data.at), '—', line.prices.length + ' / ' + labels.length,
     line.prices.length ? 'Active' : line.inputs[0].exclusion === 'Decided' ? 'Closed' : 'Suspended']) + '</tr>');
-  $('#comparison').innerHTML = table(['Feed', ...labels, 'Latency', 'Age', 'Quality', 'Coverage', 'Status'], rows);
+  $('#comparison').innerHTML = table(['Feed', ...labels, 'Interval', 'Latency', 'Age', 'Quality', 'Coverage', 'Status'], rows);
 
   const feed = +$('#feed-filter').value;
   const events = data.recent.filter(e => !feed || e.feed === feed).slice(0, 15);

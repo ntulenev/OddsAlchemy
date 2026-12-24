@@ -46,7 +46,7 @@ public sealed record LineDto(
         ArgumentNullException.ThrowIfNull(market);
         return new(market.Key.Fixture.Value, market.Key.Market.ToString(),
             [.. market.Inputs.Select(i => new InputDto(i.Feed.Value,
-                [.. i.Quotes.Select(TickDto.FromDomain)], i.Exclusion))],
+                [.. i.Quotes.Select(TickDto.FromDomain)], i.Exclusion, i.MaxAgeMs))],
             [.. market.Prices], [.. market.Selected.Select(s => s.Value)],
             market.Reason, market.RuleIndex);
     }

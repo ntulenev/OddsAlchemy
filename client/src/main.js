@@ -7,10 +7,11 @@ import { inputs, output } from './dashboard.js';
 import { profiles } from './forms.js';
 import { icon } from './ui.js';
 import { createBuilder } from './builder.js';
+import { createGuide } from './guide.js';
 
 function createWorkspace({ document, window, fetch }) {
   const $ = query => document.querySelector(query);
-  const links = [...document.querySelectorAll('nav a, .simulator-link')];
+  const links = [...document.querySelectorAll('nav a')];
   const view = { fixture: 1, market: 'Winner', seconds: 60 };
   const series = new Map();
   const builder = createBuilder($, fetch, notify, () => current, save, market => {
@@ -28,6 +29,7 @@ function createWorkspace({ document, window, fetch }) {
   for (const element of document.querySelectorAll('[data-icon]')) {
     element.outerHTML = icon(element.dataset.icon);
   }
+  const guide = createGuide({ document, window, links });
 
   function notify(message, error = false) {
     clearTimeout(messageTimer);
@@ -58,12 +60,13 @@ function createWorkspace({ document, window, fetch }) {
     if (page === 'output') output($, data, view, frozen?.series ?? series);
     if (page === 'inputs') inputs($, data, view);
     if (page === 'builder' && initialize) builder.open(view.market);
-    if (page === 'simulator') profiles($, data, initialize);
+    if (page === 'providers') profiles($, data, !$('#profiles').childElementCount);
   }
 
   function navigate() {
     builder.stop();
     page = window.location.hash.slice(2);
+    if (page === 'simulator') page = 'providers';
     if (!links.some(link => link.hash === '#/' + page)) page = 'builder';
     frozen = null;
     for (const link of links) {
@@ -80,6 +83,7 @@ function createWorkspace({ document, window, fetch }) {
     $('#edit').hidden = !current || page !== 'output';
     window.scrollTo(0, 0);
     render(true);
+    if (current) guide.enter(page);
   }
 
   function update(data) {
@@ -98,6 +102,7 @@ function createWorkspace({ document, window, fetch }) {
     frozen = null;
     ready = true;
     delete $('#fixture').dataset.live;
+    $('#profiles').replaceChildren();
     $('#feed-filter').innerHTML = '<option value="0">All feeds</option>' +
       data.feeds.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
     $('#loading').hidden = true;
@@ -158,7 +163,8 @@ function createWorkspace({ document, window, fetch }) {
     const form = event.target;
     const feed = current.feeds.find(f => f.id === +form.dataset.id);
     const fields = form.elements;
-    save('feeds', { ...feed, latencyMs: +fields.latency.value, intervalMs: +fields.interval.value,
+    save('feeds', { ...feed, latencyMs: +fields.latencyMs.value, intervalMs: +fields.intervalMs.value,
+      preMatchIntervalSeconds: +fields.preMatchIntervalSeconds.value,
       quality: +fields.quality.value, partial: fields.partial.value === 'true' },
     () => notify(feed.name + ' profile updated.'));
   };
@@ -181,7 +187,7 @@ function createWorkspace({ document, window, fetch }) {
     ready = false;
     $('#live').classList.remove('online');
     $('#live').textContent = 'Reconnecting';
-    if (!current) $('#loading').textContent = 'Waiting for the simulator. Retrying…';
+    if (!current) $('#loading').textContent = 'Waiting for data providers. Retrying…';
   }
   async function connect() {
     try {

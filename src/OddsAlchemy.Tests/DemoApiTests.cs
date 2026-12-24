@@ -48,6 +48,30 @@ public sealed class DemoApiTests
     }
 
     [Fact]
+    public async Task PreMatchIntervalIsValidatedAndResetsPerSessionAsync()
+    {
+        await using var host = new WebApplicationFactory<Program>();
+        using var client = host.CreateClient();
+        var initial = await WaitForSimulationAsync(client);
+        Assert.All(initial.Feeds, f => Assert.Equal(30, f.PreMatchIntervalSeconds));
+        var atlas = initial.Feeds[0] with { PreMatchIntervalSeconds = 60 };
+        using var changed = await client.PutAsJsonAsync("/api/feeds", atlas);
+        changed.EnsureSuccessStatusCode();
+        foreach (int seconds in new[] { 0, 601 })
+        {
+            using var invalid = await client.PutAsJsonAsync("/api/feeds",
+                atlas with { PreMatchIntervalSeconds = seconds });
+            Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        }
+        var board = await WaitForSimulationAsync(client);
+        Assert.Equal(atlas, board.Feeds[0]);
+        Assert.Equal(initial.Feeds[1], board.Feeds[1]);
+        using var reset = await client.PutAsJsonAsync("/api/profiles/reset", new { });
+        reset.EnsureSuccessStatusCode();
+        Assert.Equal(initial.Feeds, (await WaitForSimulationAsync(client)).Feeds);
+    }
+
+    [Fact]
     public async Task ConfigurableFeedCountIsValidatedOnStartAsync()
     {
         await using var app = new WebApplicationFactory<Program>();
@@ -67,8 +91,8 @@ public sealed class DemoApiTests
         {
             var state = await client.GetFromJsonAsync<BoardDto>("/api/board",
                 limit.Token);
-            if (state is not null && state.Changes.Length > 100
-                && state.Markets[0].Selected.Length > 0)
+            if (state is not null && state.Markets.Length > 0
+                && state.Markets.All(m => m.Selected.Length > 0))
             {
                 return state;
             }

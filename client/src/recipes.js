@@ -4,12 +4,12 @@ export const condition = (live = true) => ({
 
 export function preset(name, feeds) {
   const sources = feeds.map((feed, i) => ({ id: feed.id, weight: [60, 30][i] ?? 10 }));
-  const base = { strategy: 'Priority', sources, minQuality: 0, maxAgeMs: 4000,
+  const base = { strategy: 'Priority', sources, minQuality: 0, maxAgeMs: 4000, preMatchMaxAgeMs: null,
     maxLatencyMs: 11000, minSources: 1, marginPercent: null, when: null, continueOnFailure: false };
   const make = options => structuredClone({ ...base, continueOnFailure: true, ...options });
   const strict = make({ when: condition(), minQuality: 90, maxAgeMs: 2000, strategy: 'Blend',
     minSources: Math.min(feeds.length, 2), marginPercent: 4 });
-  const upcoming = make({ when: condition(false), maxAgeMs: 8000, strategy: 'Blend', marginPercent: 3 });
+  const upcoming = make({ when: condition(false), strategy: 'Blend', marginPercent: 3 });
   const live = make({ when: condition(), maxAgeMs: 1500, maxLatencyMs: 600, strategy: 'Freshest' });
   if (name === 'phase') return [live, upcoming, base];
   if (name === 'late') return [

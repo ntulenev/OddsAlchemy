@@ -38,48 +38,75 @@ public sealed class MatchSimulation
         var match = window.Fixtures[0];
         var score = match.ScoreAt(now);
         bool live = now >= match.Kickoff;
-        bool refresh = match.Id != _active || score != _score || live != _live;
-        if (refresh)
+        if (match.Id != _active || live != _live)
         {
-            // A kickoff or goal publishes a complete opening snapshot. Delayed
-            // packets from the previous score must never overwrite that snapshot.
+            // The book opens a new window at kickoff, including the next two games.
             _pending.Clear();
-            _next.Clear();
+            _publications.Clear();
             _active = match.Id;
-            _score = score;
             _live = live;
+        }
+        bool goal = score != _score;
+        if (goal)
+        {
+            _score = score;
+            _scoreChangedAt = now;
         }
 
         foreach (var feed in feeds)
         {
-            if (feed.Paused || now < _next.GetValueOrDefault(feed.Id))
-            {
-                continue;
-            }
-
-            var interval = TimeSpan.FromMilliseconds(feed.IntervalMs);
-            _next[feed.Id] = now + interval - Tick / JITTER_TOLERANCE;
-            long sequence = _sequences.GetValueOrDefault(feed.Id) + 1;
-            _sequences[feed.Id] = sequence;
             foreach (var fixture in window.Fixtures)
             {
-                foreach (var market in _markets)
-                {
-                    Schedule(feed, fixture, market, sequence, now, refresh);
-                }
+                Publish(feed, fixture, now, goal && fixture.Id == match.Id);
             }
         }
 
         var arrivals = ImmutableArray.CreateBuilder<Quote>();
         while (_pending.TryPeek(out _, out var due) && due <= now)
         {
-            arrivals.Add(_pending.Dequeue());
+            var quote = _pending.Dequeue();
+            // A goal invalidates in-flight live prices only.
+            if (quote.Key.Fixture != match.Id || quote.SourceTime >= _scoreChangedAt)
+            {
+                arrivals.Add(quote);
+            }
         }
         return new(now, window, arrivals.ToImmutable());
     }
 
+    private void Publish(FeedProfile feed, Fixture fixture, DateTimeOffset now,
+        bool goal)
+    {
+        var key = (feed.Id, fixture.Id);
+        if (feed.Paused)
+        {
+            _ = _publications.Remove(key);
+            return;
+        }
+
+        bool upcoming = now < fixture.Kickoff;
+        var interval = upcoming
+            ? TimeSpan.FromSeconds(feed.PreMatchIntervalSeconds)
+            : TimeSpan.FromMilliseconds(feed.IntervalMs) - Tick / JITTER_TOLERANCE;
+        bool opening = !_publications.TryGetValue(key, out var last) || goal;
+        if (!opening && now < last.At + interval)
+        {
+            return;
+        }
+
+        // Rotate partial prices per fixture, independently of other publications.
+        long rotation = opening ? 0 : last.Rotation + 1;
+        _publications[key] = (now, rotation);
+        long sequence = _sequences.GetValueOrDefault(feed.Id) + 1;
+        _sequences[feed.Id] = sequence;
+        foreach (var market in _markets)
+        {
+            Schedule(feed, fixture, market, sequence, now, opening, rotation);
+        }
+    }
+
     private void Schedule(FeedProfile feed, Fixture fixture, Market market,
-        long sequence, DateTimeOffset now, bool refresh)
+        long sequence, DateTimeOffset now, bool refresh, long rotation)
     {
         var key = new MarketKey(fixture.Id, market);
         var prices = MatchScenario.Prices(fixture, market, now, feed.Quality);
@@ -88,7 +115,7 @@ public sealed class MatchSimulation
         var arrival = refresh ? now : now.AddMilliseconds(latency);
         for (int i = 0; i < prices.Length; i++)
         {
-            if (refresh || !feed.Partial || i == sequence % prices.Length)
+            if (refresh || !feed.Partial || i == rotation % prices.Length)
             {
                 _pending.Enqueue(new(feed.Id, key, i, prices[i], now, arrival,
                     sequence, false), arrival);
@@ -107,9 +134,11 @@ public sealed class MatchSimulation
     private static readonly Market[] _markets = Enum.GetValues<Market>();
     private readonly MatchSchedule _schedule;
     private readonly PriorityQueue<Quote, DateTimeOffset> _pending = new();
-    private readonly Dictionary<FeedId, DateTimeOffset> _next = [];
+    private readonly Dictionary<(FeedId, FixtureId),
+        (DateTimeOffset At, long Rotation)> _publications = [];
     private readonly Dictionary<FeedId, long> _sequences = [];
     private FixtureId _active;
     private Score _score;
+    private DateTimeOffset _scoreChangedAt;
     private bool _live;
 }
