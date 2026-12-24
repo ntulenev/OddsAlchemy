@@ -50,7 +50,8 @@ public sealed class OddsEngineTests
         engine.Process(new(later, _window, [.. Line(2, 2, later),
             Quote(1, 0, 2.5m) with
             { Sequence = 2, SourceTime = later, ReceivedAt = later }]));
-        Assert.Equal(new FeedId(1), Assert.Single(engine.Read(true).Markets[0].Selected));
+        Assert.Equal(new FeedId(1),
+            Assert.Single(engine.Read(true).Markets[0].Selected));
         engine.Process(new(_now.AddSeconds(3), _window, []));
         var next = engine.Read(true);
         Assert.Equal("Stale", next.Markets[0].Inputs[0].Exclusion);
@@ -81,7 +82,7 @@ public sealed class OddsEngineTests
             _policy with { Strategy = Strategy.Freshest, MinQuality = 96 }));
         Assert.Equal(new FeedId(1), Assert.Single(
             engine.Read(false).Markets[0].Selected));
-        Assert.True(engine.TryConfigure(_feeds[0] with { Paused = true }));
+        Assert.NotNull(engine.Configure(_feeds[0] with { Paused = true }));
         Assert.Empty(engine.Read(false).Markets[0].Prices);
         engine.ResetProfiles();
         Assert.Equal(new FeedId(1), Assert.Single(
@@ -102,7 +103,7 @@ public sealed class OddsEngineTests
         var line = engine.Read(true).Markets[0];
         Assert.Equal<decimal>([2.29m, 3.2m, 4m], line.Prices);
         Assert.Equal<FeedId>([new FeedId(1), new FeedId(2)], line.Selected);
-        Assert.True(engine.TryConfigure(_feeds[0] with { Paused = true }));
+        Assert.NotNull(engine.Configure(_feeds[0] with { Paused = true }));
         Assert.Equal<decimal>([4m, 2m, 4m], engine.Read(true).Markets[0].Prices);
     }
 
@@ -121,7 +122,7 @@ public sealed class OddsEngineTests
         {
             Sources = [new(new(1), 1), new(new(1), 1), new(new(3), 1)]
         }));
-        Assert.False(engine.TryConfigure(_feeds[0] with { LatencyMs = 10001 }));
+        Assert.Null(engine.Configure(FeedProfile.Create(new(4))));
         Assert.Equal(snapshot.Revision, engine.Read(false).Revision);
         engine.Process(new(_now, _window,
             [.. Line(1).Select(q => q with { Odds = 1.02m })]));
@@ -130,8 +131,46 @@ public sealed class OddsEngineTests
         Assert.Empty(line.Prices);
     }
 
+    [Fact]
+    public void UnrelatedAndFutureQuotesCannotPolluteTheBookOrJournal()
+    {
+        var engine = CreateEngine();
+        var now = _now.AddSeconds(1);
+        var quote = Quote(1, 0, 2m);
+        engine.Process(new(now, _window, [
+            quote with { Feed = new(7) },
+            quote with { Key = new(new(9), Market.Winner) },
+            quote with { Key = new(new(1), (Market)99) },
+            quote with { ReceivedAt = now.AddSeconds(1) },
+            .. Line(1, 1, now)]));
+        var result = engine.Read(true);
+        Assert.Equal(3, result.Recent.Length);
+        Assert.Equal<decimal>([2, 4, 4], result.Markets[0].Prices);
+        engine.Process(new(_now, _window, [.. Line(2)]));
+        Assert.Equal(result.Revision, engine.Read(true).Revision);
+        Assert.Equal(now, engine.Read(true).Time);
+    }
+
+    [Fact]
+    public void DraftAndApplyRequireTheSessionRosterAndReturnStableSnapshots()
+    {
+        var engine = CreateEngine();
+        var subset = Recipe.CreateDefault(Market.Winner, [_feeds[0]]);
+        var original = engine.Read(false);
+        Assert.Null(engine.Preview(subset));
+        Assert.Null(engine.Apply(subset));
+        Assert.Equal(original.Revision, engine.Read(false).Revision);
+        var paused = engine.Configure(_feeds[0] with { Paused = true });
+        Assert.NotNull(paused);
+        var reset = engine.ResetProfiles();
+        Assert.True(paused.Feeds[0].Paused);
+        Assert.False(reset.Feeds[0].Paused);
+        Assert.Equal(paused.Revision + 1, reset.Revision);
+    }
+
     private static bool Apply(OddsEngine engine, PricingRule policy) =>
-        engine.TryApply(new(policy.Market, [policy]));
+        Recipe.TryCreate(policy.Market, [policy]) is { } recipe
+        && engine.Apply(recipe) is not null;
 
     private static OddsEngine CreateEngine()
     {
@@ -160,5 +199,6 @@ public sealed class OddsEngineTests
     private static readonly ImmutableArray<FeedProfile> _feeds =
         [FeedProfile.Create(new(1)), FeedProfile.Create(new(2)),
             FeedProfile.Create(new(3))];
-    private static readonly PricingRule _policy = PricingRule.Create(Market.Winner, _feeds);
+    private static readonly PricingRule _policy =
+        PricingRule.Create(Market.Winner, _feeds);
 }

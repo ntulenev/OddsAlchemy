@@ -28,46 +28,27 @@ internal static class DemoEndpoints
         _ = api.MapPut("/rules", ApplyRule);
         _ = api.MapPost("/rules/preview", Preview);
         _ = api.MapPut("/feeds", ConfigureFeed);
-        _ = api.MapPut("/profiles/reset", ResetProviders);
-    }
-
-    private static BoardDto ResetProviders(IProviderService providers,
-        IBoardReader board)
-    {
-        providers.ResetProfiles();
-        return BoardDto.FromDomain(board.Read(history: false));
+        _ = api.MapPut("/profiles/reset", (IProviderService providers) =>
+            BoardDto.FromDomain(providers.ResetProfiles()));
     }
 
     private static IResult Preview(RecipeDto rule, IRuleService rules) =>
         rule.ToDomain() is { } policy && rules.Preview(policy) is { } markets
-            ? TypedResults.Ok(markets.Select(m => new ComparisonDto(
-                LineDto.FromDomain(m.Draft), m.Published)).ToArray())
+            ? TypedResults.Ok(markets.Select(ComparisonDto.FromDomain).ToArray())
             : InvalidRule();
 
     private static IResult InvalidRule() =>
         Results.Problem("Check the market, strategy, age, quality and feed weights.",
             statusCode: StatusCodes.Status400BadRequest);
 
-    private static IResult ApplyRule(RecipeDto rule, IRuleService rules,
-        IBoardReader board)
-    {
-        if (rule.ToDomain() is not { } policy || !rules.TryApply(policy))
-        {
-            return InvalidRule();
-        }
-        return TypedResults.Ok(BoardDto.FromDomain(board.Read(history: false)));
-    }
+    private static IResult ApplyRule(RecipeDto rule, IRuleService rules) =>
+        rule.ToDomain() is { } recipe && rules.Apply(recipe) is { } state
+            ? TypedResults.Ok(BoardDto.FromDomain(state))
+            : InvalidRule();
 
-    private static IResult ConfigureFeed(FeedDto source,
-        IProviderService providers, IBoardReader board)
-    {
-        if (!providers.TryConfigure(new(new(source.Id), source.Name, source.LatencyMs,
-            source.IntervalMs, source.Quality, source.Partial, source.Paused,
-            source.PreMatchIntervalSeconds)))
-        {
-            return Results.Problem("Unknown feed or unsupported simulation settings.",
+    private static IResult ConfigureFeed(FeedDto source, IProviderService providers) =>
+        source.ToDomain() is { } feed && providers.Configure(feed) is { } state
+            ? TypedResults.Ok(BoardDto.FromDomain(state))
+            : Results.Problem("Unknown feed or unsupported simulation settings.",
                 statusCode: StatusCodes.Status400BadRequest);
-        }
-        return TypedResults.Ok(BoardDto.FromDomain(board.Read(history: false)));
-    }
 }

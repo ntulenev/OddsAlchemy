@@ -21,5 +21,9 @@ internal sealed class FrameChannel : IFrameChannel
 
     private const int CAPACITY = 32;
     private readonly Channel<Frame> _channel = Channel.CreateBounded<Frame>(
-        new BoundedChannelOptions(CAPACITY) { SingleReader = true, SingleWriter = true });
+        new BoundedChannelOptions(CAPACITY)
+        {
+            SingleReader = true,
+            SingleWriter = true
+        });
 }

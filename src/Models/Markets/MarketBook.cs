@@ -17,7 +17,9 @@ public sealed class MarketBook
     {
         ArgumentNullException.ThrowIfNull(quote);
         var key = (quote.Feed, quote.Key, quote.Outcome);
-        if (quote.Outcome < 0 || quote.Outcome >= quote.Key.Size
+        if (quote.Feed.Value <= 0 || quote.Key.Fixture.Value <= 0
+            || !Enum.IsDefined(quote.Key.Market)
+            || quote.Outcome < 0 || quote.Outcome >= quote.Key.Size
             || quote.SourceTime > quote.ReceivedAt
             || _latest.TryGetValue(key, out var previous)
             && (quote.Sequence <= previous.Sequence
@@ -59,7 +61,8 @@ public sealed class MarketBook
                 .OfType<Quote>().ToImmutableArray();
             int limit = source.MaxAgeMs ?? (preMatch
                 ? policy.PreMatchAgeLimit(profile, key) : policy.MaxAgeMs);
-            string? exclusion = Exclude(profile, source, quotes, key, policy, now, limit);
+            string? exclusion = Exclude(profile, source, quotes, key, policy,
+                now, limit);
             return new SourceLine(profile.Id, quotes, exclusion, limit);
         }).ToImmutableArray();
         var filtered = Consensus.Filter(inputs, policy.MaxDeviation);
@@ -67,8 +70,8 @@ public sealed class MarketBook
     }
 
     private static string? Exclude(FeedProfile feed, SourceWeight source,
-        ImmutableArray<Quote> quotes, MarketKey key, PricingRule policy, DateTimeOffset now,
-        int maxAgeMs)
+        ImmutableArray<Quote> quotes, MarketKey key, PricingRule policy,
+        DateTimeOffset now, int maxAgeMs)
     {
         if (feed.Paused)
         {

@@ -18,10 +18,10 @@ public interface IRuleService
     ImmutableArray<Comparison>? Preview(Recipe policy);
 
     /// <summary>
-    /// Atomically activates a validated market policy.
+    /// Returns the committed board, or null if the provider roster differs.
     /// </summary>
     /// <param name="policy">
     /// Proposed pricing and eligibility settings.
     /// </param>
-    bool TryApply(Recipe policy);
+    DemoSnapshot? Apply(Recipe policy);
 }

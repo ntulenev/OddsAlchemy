@@ -1,10 +1,24 @@
 namespace Models;
 
 /// <summary>
-/// Identifies a provider within the current session.
+/// Identifies one provider within the current session.
 /// </summary>
-/// <param name="Value">
-/// One-based number assigned to the source.
-/// </param>
-public readonly record struct FeedId(
-    int Value);
+public readonly record struct FeedId
+{
+    /// <summary>
+    /// Creates a positive provider identifier.
+    /// </summary>
+    /// <param name="value">
+    /// One-based provider number.
+    /// </param>
+    public FeedId(int value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+        Value = value;
+    }
+
+    /// <summary>
+    /// Number assigned by the simulator.
+    /// </summary>
+    public int Value { get; }
+}

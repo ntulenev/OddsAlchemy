@@ -5,27 +5,69 @@ namespace Models;
 /// <summary>
 /// Ordered pricing rules ending with a mandatory catch-all policy.
 /// </summary>
-/// <param name="Market">
-/// Market and exact line being priced.
-/// </param>
-/// <param name="Rules">
-/// Conditional steps followed by a default rule.
-/// </param>
-public sealed record Recipe(
-    Market Market,
-    ImmutableArray<PricingRule> Rules)
+public sealed class Recipe
 {
+    private Recipe(Market market, ImmutableArray<PricingRule> rules)
+    {
+        Market = market;
+        Rules = rules;
+    }
+
     /// <summary>
-    /// Checks all branches before the recipe can become active.
+    /// Market and exact line being priced.
+    /// </summary>
+    public Market Market { get; }
+
+    /// <summary>
+    /// Conditional steps followed by a mandatory default.
+    /// </summary>
+    public ImmutableArray<PricingRule> Rules { get; }
+
+    /// <summary>
+    /// Accepts only executable rule chains with one consistent provider roster.
+    /// </summary>
+    /// <param name="market">
+    /// Market shared by the rules.
+    /// </param>
+    /// <param name="rules">
+    /// Ordered, immutable candidate steps.
+    /// </param>
+    public static Recipe? TryCreate(Market market, ImmutableArray<PricingRule> rules)
+    {
+        if (rules.IsDefaultOrEmpty || rules.Length > MAX_RULES
+            || rules.Any(r => r is null || r.Market != market || !r.IsValid)
+            || rules[^1].When is not null || rules[^1].ContinueOnFailure)
+        {
+            return null;
+        }
+        var roster = rules[^1].Sources.Select(s => s.Feed).ToHashSet();
+        return rules.Take(rules.Length - 1).All(r => r.When is not null
+            && roster.SetEquals(r.Sources.Select(s => s.Feed)))
+            ? new(market, rules) : null;
+    }
+
+    /// <summary>
+    /// Creates the initial recipe for the configured providers.
+    /// </summary>
+    /// <param name="market">
+    /// Market to initialize.
+    /// </param>
+    /// <param name="feeds">
+    /// Providers in default priority order.
+    /// </param>
+    public static Recipe CreateDefault(Market market, ImmutableArray<FeedProfile> feeds)
+        => TryCreate(market, [PricingRule.Create(market, feeds)])
+            ?? throw new ArgumentException("Invalid provider roster.", nameof(feeds));
+
+    /// <summary>
+    /// Matches the validated roster against providers in this session.
     /// </summary>
     /// <param name="feeds">
-    /// Configured providers for the current host.
+    /// Available providers.
     /// </param>
-    public bool IsValid(ImmutableArray<FeedProfile> feeds) =>
-        !Rules.IsDefaultOrEmpty && Rules.Length <= MAX_RULES
-        && Rules.All(p => p is not null && p.Market == Market && p.IsValid(feeds))
-        && Rules.Take(Rules.Length - 1).All(p => p.When is not null)
-        && Rules[^1].When is null && !Rules[^1].ContinueOnFailure;
+    public bool Supports(ImmutableArray<FeedProfile> feeds) =>
+        Rules[0].Sources.Select(s => s.Feed).ToHashSet()
+            .SetEquals(feeds.Select(f => f.Id));
 
     /// <summary>
     /// Evaluates matching steps in order until one publishes or explicitly stops.

@@ -36,6 +36,19 @@ public sealed record RecipeDto(
             }
             steps.Add(step);
         }
-        return new(market, [.. steps]);
+        return Recipe.TryCreate(market, [.. steps]);
+    }
+
+    /// <summary>
+    /// Exposes the current market recipe in draft format.
+    /// </summary>
+    /// <param name="recipe">
+    /// Validated market rules.
+    /// </param>
+    public static RecipeDto FromDomain(Recipe recipe)
+    {
+        ArgumentNullException.ThrowIfNull(recipe);
+        return new(recipe.Market.ToString(),
+            [.. recipe.Rules.Select(RuleDto.FromDomain)]);
     }
 }

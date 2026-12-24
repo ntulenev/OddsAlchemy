@@ -63,7 +63,8 @@ public sealed record RuleDto(
     {
         if (!Enum.TryParse<Strategy>(Strategy, out var method)
             || method.ToString() != Strategy || Sources.IsDefaultOrEmpty
-            || Sources.Any(s => s is null))
+            || Sources.Length > SimulationOptions.MAX_FEEDS
+            || Sources.Any(s => s is null || s.Id <= 0))
         {
             return null;
         }
