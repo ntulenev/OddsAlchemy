@@ -40,6 +40,21 @@ public sealed record Fixture(
     ImmutableArray<Goal> Goals)
 {
     /// <summary>
+    /// Positive fixture number within the schedule.
+    /// </summary>
+    public FixtureId Id { get; } = Id.Value > 0
+        ? Id : throw new ArgumentOutOfRangeException(nameof(Id));
+
+    /// <summary>
+    /// Chronological scoring events inside the match, including future goals.
+    /// </summary>
+    public ImmutableArray<Goal> Goals
+    {
+        get;
+        init => field = ValidateTimeline(value);
+    } = ValidateTimeline(Goals);
+
+    /// <summary>
     /// Exclusive end of this fixture and start of the next one.
     /// </summary>
     public DateTimeOffset End => Kickoff + Duration;
@@ -70,6 +85,33 @@ public sealed record Fixture(
             }
         }
         return new(home, away);
+    }
+
+    private static ImmutableArray<Goal> ValidateTimeline(ImmutableArray<Goal> goals)
+    {
+        if (goals.IsDefault)
+        {
+            throw new ArgumentException("Supply a goal timeline.", nameof(goals));
+        }
+        var previous = TimeSpan.Zero;
+        int home = 0;
+        int away = 0;
+        foreach (var goal in goals)
+        {
+            if (goal.Minute <= previous || goal.Minute >= Duration)
+            {
+                throw new ArgumentException(
+                    "Goal times must increase between kickoff and full time.",
+                    nameof(goals));
+            }
+            int count = goal.Home ? ++home : ++away;
+            if (count > Score.MAX_PER_TEAM)
+            {
+                throw new ArgumentException("Team goal limit exceeded.", nameof(goals));
+            }
+            previous = goal.Minute;
+        }
+        return goals;
     }
 
     /// <summary>

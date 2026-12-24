@@ -79,6 +79,8 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
+Run `./tools/Test-Coverage.ps1` in PowerShell to test the Release build and measure C# line and branch coverage. It merges OpenCover hits across test projects so a line exercised by multiple projects counts once. Each run writes fresh reports under `artifacts/coverage`. To inspect a previous run, pass its directory with `-ResultsDirectory`.
+
 The optional PowerShell check `./tools/Test-BuildRules.ps1` builds temporary positive and negative probes for the shared compiler rules. Pass `-MSBuild` with the Visual Studio MSBuild executable path to use that compiler host.
 
 See [Market research and UI decisions](docs/market-research.md) for the public references behind the controls.

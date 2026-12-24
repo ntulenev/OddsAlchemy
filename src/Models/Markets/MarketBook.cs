@@ -20,7 +20,7 @@ public sealed class MarketBook
         if (quote.Feed.Value <= 0 || quote.Key.Fixture.Value <= 0
             || !Enum.IsDefined(quote.Key.Market)
             || quote.Outcome < 0 || quote.Outcome >= quote.Key.Size
-            || quote.SourceTime > quote.ReceivedAt
+            || quote.Sequence <= 0 || quote.SourceTime > quote.ReceivedAt
             || _latest.TryGetValue(key, out var previous)
             && (quote.Sequence <= previous.Sequence
                 || quote.SourceTime < previous.SourceTime))
@@ -53,6 +53,39 @@ public sealed class MarketBook
         ImmutableArray<FeedProfile> feeds, DateTimeOffset now, bool preMatch = false)
     {
         ArgumentNullException.ThrowIfNull(policy);
+        if (key.Fixture.Value <= 0 || key.Market != policy.Market || !policy.IsValid)
+        {
+            throw new ArgumentException("Invalid pricing rule for this market.",
+                nameof(policy));
+        }
+        if (!policy.HasRoster(feeds))
+        {
+            throw new ArgumentException("Providers must match the rule.", nameof(feeds));
+        }
+        return PriceValidated(key, policy, feeds, now, preMatch);
+    }
+
+    /// <summary>
+    /// Prices a step after recipe validation and the session roster check.
+    /// </summary>
+    /// <param name="key">
+    /// Market to price.
+    /// </param>
+    /// <param name="policy">
+    /// Validated step selected for the fixture.
+    /// </param>
+    /// <param name="feeds">
+    /// Complete set of provider profiles.
+    /// </param>
+    /// <param name="now">
+    /// Instant shared by all evaluations.
+    /// </param>
+    /// <param name="preMatch">
+    /// Whether to use the pre-match expiry limit.
+    /// </param>
+    internal MarketState PriceValidated(MarketKey key, PricingRule policy,
+        ImmutableArray<FeedProfile> feeds, DateTimeOffset now, bool preMatch)
+    {
         var inputs = policy.Sources.Select(source =>
         {
             var profile = feeds.First(f => f.Id == source.Feed);
@@ -97,7 +130,7 @@ public sealed class MarketBook
         {
             return "Low quality";
         }
-        if (quotes.Length != key.Size)
+        if (quotes.Length != key.Size || quotes.Any(q => q.ReceivedAt > now))
         {
             return "Incomplete";
         }
@@ -115,13 +148,17 @@ public sealed class MarketBook
         {
             return "Delayed";
         }
-        if (quotes.Any(q => q.Odds <= 1 || q.Odds > MAX_ODDS)
-            || quotes.Sum(q => 1 / q.Odds) is < MIN_BOOK or > MAX_BOOK)
+        if (quotes.Any(q => q.Odds <= 1 || q.Odds > MAX_ODDS))
+        {
+            return "Outlier";
+        }
+        decimal impliedTotal = quotes.Sum(q => 1 / q.Odds);
+        if (impliedTotal is < MIN_BOOK or > MAX_BOOK)
         {
             return "Outlier";
         }
         if (source.MaxOverround is { } limit
-            && (quotes.Sum(q => 1 / q.Odds) - 1) * PERCENT > limit)
+            && (impliedTotal - 1) * PERCENT > limit)
         {
             return "Overround";
         }

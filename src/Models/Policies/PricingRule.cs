@@ -48,7 +48,7 @@ public sealed record PricingRule(
     int MinQuality,
     ImmutableArray<SourceWeight> Sources,
     int MinSources = 1,
-    int MaxLatencyMs = 11000,
+    int MaxLatencyMs = PricingRule.MAX_LATENCY,
     decimal? MarginPercent = null,
     MatchCondition? When = null,
     bool ContinueOnFailure = false,
@@ -77,6 +77,16 @@ public sealed record PricingRule(
         && MarginPercent is null or >= 0 and <= MAX_MARGIN
         && (When is null || When.IsValid)
         && Sources.Select(s => s.Feed).Distinct().Count() == Sources.Length;
+
+    /// <summary>
+    /// Checks that every source in a validated rule has exactly one profile.
+    /// </summary>
+    /// <param name="feeds">
+    /// Current profiles in any order.
+    /// </param>
+    internal bool HasRoster(ImmutableArray<FeedProfile> feeds) =>
+        !feeds.IsDefaultOrEmpty && feeds.Length == Sources.Length
+        && Sources.All(source => feeds.Any(feed => feed?.Id == source.Feed));
 
     /// <summary>
     /// Allows time to publish every required outcome before the next kickoff.
