@@ -9,7 +9,7 @@ body:has(#explanation[open]) { overflow: hidden; }
 #explanation .explain-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 10px; }
 #explanation .explain-head { flex: none; }
 #explain-help { margin-left: auto; padding: 0 10px; height: 34px; font-size: 12px; color: var(--gold); }
-#explain-help img { width: 24px; height: 28px; object-fit: contain; }
+#explain-help .luna { width: 30px; }
 #explanation::backdrop { background: #080822b8; backdrop-filter: blur(4px); }
 .explain-head, .explain-toolbar, .explain-match, .explain-result, .outcome-choices {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

@@ -145,7 +145,7 @@
     <div class="explain-head">
       <h2 id="explanation-title"><i data-icon="GitFork"></i>Odds explained</h2>
       <button type="button" id="explain-help" aria-controls="guide" aria-expanded="false">
-        <img src="/witch.png" alt="">Luna’s guide
+        <span class="luna" aria-hidden="true"><img src="/witch.png" alt=""></span>Luna’s guide
       </button>
       <button class="icon" type="button" aria-label="Close explanation" id="explain-close"><i data-icon="X"></i></button>
     </div>
@@ -163,13 +163,13 @@
   </dialog>
   <button id="companion" type="button" aria-label="Open portal guide" aria-controls="guide"
           aria-expanded="false" aria-describedby="greeting" hidden>
-    <img src="/witch.png" alt="">
-    <span aria-hidden="true">?</span>
+    <span class="luna" aria-hidden="true"><img src="/witch.png" alt=""></span>
+    <span class="help-badge" aria-hidden="true">?</span>
     <span id="greeting" role="tooltip">Hi, I’m Luna! I can show you how OddsAlchemy works and explain each setting.</span>
   </button>
   <aside id="guide" aria-label="Portal guide" hidden>
     <div class="guide-head">
-      <img src="/witch.png" alt="">
+      <span class="luna" aria-hidden="true"><img src="/witch.png" alt=""></span>
       <div><strong>Luna’s guide</strong><small id="guide-page"></small></div>
       <button type="button" id="guide-close" class="icon" aria-label="Close guide"><i data-icon="X"></i></button>
     </div>

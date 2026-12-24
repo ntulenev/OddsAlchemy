@@ -14,15 +14,7 @@ body { padding-bottom: var(--guide-space, 0); }
   border: none;
   border-radius: 45%;
 }
-#companion img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  filter: drop-shadow(0 3px 6px #100a29ae);
-  transition: transform .18s ease;
-}
-#companion:is(:hover, :focus-visible) img { transform: translateY(-4px) rotate(-4deg); }
-#companion > span:first-of-type {
+#companion .help-badge {
   position: absolute;
   right: 3px;
   bottom: 4px;
@@ -70,7 +62,7 @@ body { padding-bottom: var(--guide-space, 0); }
   box-shadow: 0 12px 50px #09051abc;
 }
 .guide-head { display: flex; align-items: center; gap: 12px; }
-.guide-head img { width: 52px; height: 55px; object-fit: contain; }
+.guide-head .luna { width: 88px; margin: -6px -4px -6px -8px; }
 .guide-head strong { font-size: 16px; }
 .guide-head small { display: block; color: var(--accent); font-weight: 540; }
 #guide-close { margin-left: auto; align-self: flex-start; }
@@ -97,9 +89,9 @@ body { padding-bottom: var(--guide-space, 0); }
 }
 @media (max-width: 790px) {
   #companion { width: 66px; height: 72px; right: 6px; bottom: 6px; }
-  #companion > span:first-of-type { right: 0; bottom: 0; width: 20px; height: 20px; font-size: 13px; line-height: 16px; }
+  #companion .help-badge { right: 0; bottom: 0; width: 20px; height: 20px; font-size: 13px; line-height: 16px; }
   #guide { padding: 10px 14px 14px; }
-  .guide-head img { width: 42px; height: 44px; }
+  .guide-head .luna { width: 74px; }
   #guide-topic { margin-top: 8px; }
   #guide-text { margin: 10px 0; }
   footer { padding-right: 62px; gap: 6px; font-size: 11px; }
@@ -116,14 +108,14 @@ body { padding-bottom: var(--guide-space, 0); }
 }
 #explanation #guide-topic { margin: 0; min-width: 0; }
 #explanation #guide-text { grid-area: 1 / 2; margin: 0; font-size: 13px; }
-#explanation .guide-head img { width: 44px; height: 48px; }
+#explanation .guide-head .luna { width: 76px; }
 #explanation .guide-target { outline-offset: 3px; }
 #explanation .explain-toolbar.guide-target { outline-offset: -3px; }
 #explanation .supplier-checks.guide-target { outline-offset: -2px; }
 @media (max-width: 700px) {
   #explanation #guide { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 10px 14px; }
   #explanation #guide-text { grid-area: auto; font-size: 12px; }
-  #explanation .guide-head img { width: 34px; height: 37px; }
+  #explanation .guide-head .luna { width: 64px; }
   #explanation .guide-head strong { font-size: 14px; }
   #explanation #guide-topic { height: 32px; }
 }

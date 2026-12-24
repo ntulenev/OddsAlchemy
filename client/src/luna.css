@@ -1,0 +1,61 @@
+/* Luna's original illustration remains the resting pose and load fallback. */
+.luna {
+  display: block;
+  flex: none;
+  position: relative;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 3px 5px #100a2966);
+}
+#companion .luna { width: 100%; }
+.luna img { width: 100%; height: 100%; object-fit: contain; }
+.luna::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--luna-art) var(--pose-cell, left top) / 200% 200% no-repeat;
+  transform-origin: 50% 70%;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.luna[data-pose="wave"] { --pose-cell: left top; --gesture: luna-wave; }
+.luna[data-pose="point"] { --pose-cell: right top; --gesture: luna-point; }
+.luna[data-pose="think"] { --pose-cell: left bottom; --gesture: luna-think; }
+.luna[data-pose="cheer"] { --pose-cell: right bottom; --gesture: luna-cheer; }
+
+.luna-ready :is(#companion:not(.quiet), #explain-help):is(:hover, :focus-visible) .luna,
+.luna-ready .guide-head .luna:hover {
+  --pose-cell: left top;
+  --gesture: luna-wave;
+}
+.luna-ready .guide-head .luna[data-pose="wave"]:hover {
+  --pose-cell: right bottom;
+  --gesture: luna-cheer;
+}
+
+.luna-ready :is(#companion:not(.quiet), #explain-help):is(:hover, :focus-visible) .luna img,
+.luna-ready .luna[data-pose] img { visibility: hidden; }
+.luna-ready :is(#companion:not(.quiet), #explain-help):is(:hover, :focus-visible) .luna::after,
+.luna-ready .luna[data-pose]::after { visibility: visible; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .luna-ready .luna::after { animation: var(--gesture, none) .35s ease-out; }
+  @keyframes luna-wave {
+    0% { transform: translateY(3%) rotate(5deg); }
+    45% { transform: translateY(-5%) rotate(-7deg); }
+    75% { transform: translateY(-2%) rotate(3deg); }
+  }
+  @keyframes luna-point {
+    0% { transform: translateX(5%); }
+    55% { transform: translateX(-6%) rotate(-4deg); }
+  }
+  @keyframes luna-think {
+    0% { transform: rotate(-5deg); }
+    55% { transform: translateY(3%) rotate(6deg); }
+  }
+  @keyframes luna-cheer {
+    0% { transform: translateY(4%); }
+    40% { transform: translateY(-9%) rotate(4deg); }
+    80% { transform: translateY(2%); }
+  }
+}
