@@ -96,11 +96,14 @@ public sealed class OddsEngine : IOddsEngine
             {
                 return null;
             }
+            var active = _policies[(int)policy.Market];
             return [.. Window.Fixtures.Select(f =>
             {
-                var draft = Evaluate(f, policy);
-                var published = _markets.First(m => m.Key == draft.Key);
-                return new Comparison(draft, published.Prices);
+                var key = new MarketKey(f.Id, policy.Market);
+                return new Comparison(_now, f, _feeds,
+                    policy.Explain(f, _book, _feeds, _now),
+                    active.Explain(f, _book, _feeds, _now),
+                    _markets.First(m => m.Key == key));
             })];
         }
     }

@@ -85,7 +85,35 @@ public sealed class Recipe
     /// Evaluation time used for both conditions and freshness.
     /// </param>
     public MarketState Evaluate(Fixture fixture, MarketBook book,
+        ImmutableArray<FeedProfile> feeds, DateTimeOffset now) =>
+        EvaluateCore(fixture, book, feeds, now, null);
+
+    /// <summary>
+    /// Captures the steps taken by the pricing engine without changing the book.
+    /// </summary>
+    /// <param name="fixture">
+    /// Match being priced.
+    /// </param>
+    /// <param name="book">
+    /// Latest input prices at this tick.
+    /// </param>
+    /// <param name="feeds">
+    /// Current source configuration.
+    /// </param>
+    /// <param name="now">
+    /// Instant shared by all steps.
+    /// </param>
+    public ImmutableArray<RuleAttempt> Explain(Fixture fixture, MarketBook book,
         ImmutableArray<FeedProfile> feeds, DateTimeOffset now)
+    {
+        var steps = ImmutableArray.CreateBuilder<RuleAttempt>();
+        _ = EvaluateCore(fixture, book, feeds, now, steps);
+        return steps.ToImmutable();
+    }
+
+    private MarketState EvaluateCore(Fixture fixture, MarketBook book,
+        ImmutableArray<FeedProfile> feeds, DateTimeOffset now,
+        ImmutableArray<RuleAttempt>.Builder? steps)
     {
         ArgumentNullException.ThrowIfNull(fixture);
         ArgumentNullException.ThrowIfNull(book);
@@ -93,21 +121,25 @@ public sealed class Recipe
         for (int i = 0; i < Rules.Length; i++)
         {
             var rule = Rules[i];
-            if (rule.When is not null && !rule.When.Matches(fixture, now))
+            if (rule.When?.Mismatch(fixture, now) is { } mismatch)
             {
+                steps?.Add(new(rule, null, mismatch));
                 continue;
             }
 
-            if (Market == Market.Total25 && fixture.ScoreAt(now).TotalDecided)
+            bool decided = Market == Market.Total25 && fixture.ScoreAt(now).TotalDecided;
+            var line = decided
+                ? new MarketState(key, [.. rule.Sources.Select(s =>
+                    new SourceLine(s.Feed, book.Quotes(s.Feed, key), "Decided"))],
+                    [], [], "Over 2.5 decided after the third goal.", i)
+                : book.Evaluate(key, rule, feeds, now, now < fixture.Kickoff) with
+                {
+                    RuleIndex = i
+                };
+            steps?.Add(new(rule, line));
+            if (decided || !line.Prices.IsEmpty || !rule.ContinueOnFailure)
             {
-                return new(key, [.. rule.Sources.Select(s =>
-                    new SourceLine(s.Feed, [], "Decided"))], [], [],
-                    "Over 2.5 decided after the third goal.", i);
-            }
-            var line = book.Evaluate(key, rule, feeds, now, now < fixture.Kickoff);
-            if (!line.Prices.IsEmpty || !rule.ContinueOnFailure)
-            {
-                return line with { RuleIndex = i };
+                return line;
             }
         }
         throw new InvalidOperationException("A default rule is required.");

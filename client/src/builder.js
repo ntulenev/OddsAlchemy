@@ -37,7 +37,7 @@ function sourceRow(source, index, feeds) {
 }
 
 export function createBuilder($, fetch, notify, getData, save, applied) {
-  const preview = createPreview($, fetch, getData);
+  const preview = createPreview($, fetch);
   const drafts = new Map();
   let recipe;
   let index;

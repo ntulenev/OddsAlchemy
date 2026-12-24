@@ -59,6 +59,13 @@ public sealed class ScheduleTests
         Assert.NotEmpty(snapshot.Markets[0].Prices);
         Assert.Empty(snapshot.Markets[1].Prices);
         Assert.Contains("decided", snapshot.Markets[1].Reason);
+        var trace = engine.Preview(snapshot.Policies[1])!.Value[0];
+        Assert.Empty(trace.Draft.Prices);
+        Assert.All(trace.Draft.Inputs, input =>
+        {
+            Assert.Equal("Decided", input.Exclusion);
+            Assert.NotEmpty(input.Quotes);
+        });
         Assert.NotEmpty(snapshot.Markets[3].Prices);
     }
 

@@ -56,9 +56,7 @@ public sealed class MarketBook
         var inputs = policy.Sources.Select(source =>
         {
             var profile = feeds.First(f => f.Id == source.Feed);
-            var quotes = Enumerable.Range(0, key.Size)
-                .Select(i => _latest.GetValueOrDefault((source.Feed, key, i)))
-                .OfType<Quote>().ToImmutableArray();
+            var quotes = Quotes(source.Feed, key);
             int limit = source.MaxAgeMs ?? (preMatch
                 ? policy.PreMatchAgeLimit(profile, key) : policy.MaxAgeMs);
             string? exclusion = Exclude(profile, source, quotes, key, policy,
@@ -68,6 +66,20 @@ public sealed class MarketBook
         var filtered = Consensus.Filter(inputs, policy.MaxDeviation);
         return Pricing.Calculate(key, policy, filtered);
     }
+
+    /// <summary>
+    /// Reads the available outcomes even if the market has already been decided.
+    /// </summary>
+    /// <param name="feed">
+    /// Source to inspect.
+    /// </param>
+    /// <param name="key">
+    /// Fixture and market for this line.
+    /// </param>
+    internal ImmutableArray<Quote> Quotes(FeedId feed, MarketKey key) =>
+        [.. Enumerable.Range(0, key.Size)
+            .Select(i => _latest.GetValueOrDefault((feed, key, i)))
+            .OfType<Quote>()];
 
     private static string? Exclude(FeedProfile feed, SourceWeight source,
         ImmutableArray<Quote> quotes, MarketKey key, PricingRule policy,

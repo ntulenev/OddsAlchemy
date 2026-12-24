@@ -1,27 +1,37 @@
 import { clock, duration, inputAge, outcomes, price, strategy } from './history.js';
-import { fixtureName } from './ui.js';
+import { fixtureName, icon } from './ui.js';
+import { createExplanation } from './explanation.js';
 
-export function createPreview($, fetch, getData) {
+export function createPreview($, fetch) {
+  const explanation = createExplanation($, fetch);
+  let snapshots = [];
+  let body;
   let timer;
   let controller;
   const expanded = new Set();
   $('#preview').onclick = event => {
+    const explain = event.target.closest('[data-explain]');
+    if (explain) {
+      const match = snapshots.find(item => item.fixture.id === +explain.dataset.explain);
+      if (match) explanation.open(match, body);
+      return;
+    }
     const button = event.target.closest('[data-inspect]');
     if (!button) return;
     const id = +button.dataset.inspect;
     if (expanded.has(id)) expanded.delete(id);
     else expanded.add(id);
     button.setAttribute('aria-expanded', expanded.has(id));
-    button.nextElementSibling.hidden = !expanded.has(id);
+    button.closest('article').querySelector('.inspection').hidden = !expanded.has(id);
   };
 
-  function stop() {
+  function cancel() {
     clearTimeout(timer);
     controller?.abort();
   }
 
   function refresh(recipe, error) {
-    stop();
+    cancel();
     const area = $('#preview');
     area.classList.toggle('invalid', Boolean(error));
     if (error) {
@@ -29,29 +39,39 @@ export function createPreview($, fetch, getData) {
       $('#preview-count').textContent = '';
       return;
     }
+    const payload = JSON.stringify(recipe);
+    area.querySelectorAll('[data-explain]').forEach(button => { button.disabled = true; });
     controller = new AbortController();
     const { signal } = controller;
 
     async function run() {
+      if (explanation.visible()) {
+        timer = setTimeout(run, 1100);
+        return;
+      }
       try {
         const response = await fetch('/api/rules/preview', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(recipe), signal
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, signal
         });
         if (!response.ok) throw new Error();
         const lines = await response.json();
         if (signal.aborted) return;
-        const data = getData();
+        if (explanation.visible()) {
+          timer = setTimeout(run, 1100);
+          return;
+        }
+        snapshots = lines;
+        body = payload;
         const suspended = lines.filter(m => !m.draft.prices.length).length;
         $('#preview-count').textContent = suspended ? suspended + ' suspended' : 'All active';
         $('#preview-count').classList.toggle('off', Boolean(suspended));
-        const focused = area.querySelector(':focus')?.dataset.inspect;
+        const focused = area.querySelector(':focus')?.dataset;
         for (const id of expanded) {
-          if (!data.fixtures.some(f => f.id === id)) expanded.delete(id);
+          if (!lines.some(m => m.fixture.id === id)) expanded.delete(id);
         }
-        area.innerHTML = lines.map(({ draft: line, published }) => {
-          const fixture = data.fixtures.find(f => f.id === line.fixture);
-          if (!fixture) return '';
-          const rule = recipe.rules[line.ruleIndex];
+        area.innerHTML = lines.map(data => {
+          const { draft: line, published, fixture, draftTrace } = data;
+          const rule = draftTrace.steps.at(-1).rule;
           const origin = line.selected.map(i => data.feeds.find(f => f.id === i).name).join(' + ');
           const live = fixture.kickoff <= data.at;
           const state = live ? `Live · ${fixture.homeGoals} – ${fixture.awayGoals}` : 'Pre-match · ' + clock(fixture.kickoff) + ' UTC';
@@ -74,12 +94,18 @@ export function createPreview($, fetch, getData) {
             <strong>${fixtureName(fixture)}</strong>
             <div class="predictions">${prices}</div>
             <small>${origin ? strategy(rule.strategy) + ' · ' + origin : line.reason}</small>
-            <button type="button" data-inspect="${fixture.id}" aria-expanded="${expanded.has(fixture.id)}">Compare inputs</button>
+            <div class="preview-actions">
+              <button type="button" data-explain="${fixture.id}" aria-haspopup="dialog">${icon('GitFork', 14)}Explain odds</button>
+              <button type="button" data-inspect="${fixture.id}" aria-expanded="${expanded.has(fixture.id)}">Compare inputs</button>
+            </div>
             <div class="inspection" ${expanded.has(fixture.id) ? '' : 'hidden'}>
               <div><b>Published</b><span>${published.map(price).join(' · ') || 'Suspended'}</span></div>${inputs}
             </div></article>`;
         }).join('') + '<p>Changes are relative to published odds.</p>';
-        if (focused) area.querySelector('[data-inspect="' + focused + '"]')?.focus({ preventScroll: true });
+        if (focused) {
+          const key = focused.inspect ? 'inspect' : 'explain';
+          area.querySelector('[data-' + key + '="' + focused[key] + '"]')?.focus({ preventScroll: true });
+        }
       } catch {
         if (!signal.aborted) {
           area.textContent = 'Preview unavailable. Check your rules or connection.';
@@ -90,5 +116,5 @@ export function createPreview($, fetch, getData) {
     }
     timer = setTimeout(run, 160);
   }
-  return { refresh, stop };
+  return { refresh, stop() { cancel(); explanation.close(); } };
 }

@@ -17,11 +17,15 @@ namespace Models;
 /// <param name="MaxAgeMs">
 /// Applied freshness limit in milliseconds, or null for a closed market.
 /// </param>
+/// <param name="Deviation">
+/// Largest absolute distance from the outcome medians in percentage points.
+/// </param>
 public sealed record SourceLine(
     FeedId Feed,
     ImmutableArray<Quote> Quotes,
     string? Exclusion,
-    int? MaxAgeMs = null)
+    int? MaxAgeMs = null,
+    decimal? Deviation = null)
 {
     /// <summary>
     /// Publication time of the oldest required outcome.

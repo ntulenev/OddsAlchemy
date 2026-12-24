@@ -23,10 +23,14 @@ namespace Models;
 /// <param name="RuleIndex">
 /// Zero-based index of the matching rule within its market.
 /// </param>
+/// <param name="Calculation">
+/// Decimal calculation for adjusted prices, absent for native or suspended odds.
+/// </param>
 public sealed record MarketState(
     MarketKey Key,
     ImmutableArray<SourceLine> Inputs,
     ImmutableArray<decimal> Prices,
     ImmutableArray<FeedId> Selected,
     string Reason,
-    int RuleIndex = 0);
+    int RuleIndex = 0,
+    PriceCalculation? Calculation = null);

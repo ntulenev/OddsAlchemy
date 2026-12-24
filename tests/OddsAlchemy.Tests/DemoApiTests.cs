@@ -30,6 +30,12 @@ public sealed class DemoApiTests
         {
             Assert.Empty(line.Draft.Prices);
             Assert.NotEmpty(line.Published);
+            Assert.Equal<decimal>(line.Published, line.Active.Prices);
+            Assert.Equal(proposed[0].At, line.At);
+            Assert.Equal(line.Fixture.Id, line.Draft.Fixture);
+            Assert.Equal(100, Assert.Single(line.DraftTrace.Steps).Rule.MinQuality);
+            Assert.Equal(0, Assert.Single(line.ActiveTrace.Steps).Rule.MinQuality);
+            Assert.Equal(line.Feeds.Length, line.Draft.Inputs.Length);
         });
         using var bad = await client.PutAsJsonAsync("/api/rules",
             rule with { Rules = [rule.Rules[0] with { Strategy = "1" }] });

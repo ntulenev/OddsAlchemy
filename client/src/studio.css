@@ -122,9 +122,13 @@ h3 + .criteria { margin-top: 9px; }
 #limits .criteria, #limits p { margin-top: 10px; align-items: center; }
 #limits .criteria p { grid-column: span 2; }
 #preview article { padding-block: 11px; }
-#preview article > button { display: inline-flex; height: 23px; color: var(--gold); padding: 0; background: transparent; border: 0; font-size: 11px; margin-left: 9px; }
-#preview article > button::after { content: '+'; }
-#preview article > button[aria-expanded=true]::after { content: '−'; }
+.preview-actions { display: flex; align-items: center; gap: 12px; margin-top: 9px; }
+.preview-actions button { padding: 0 9px; height: 29px; font-size: 11.5px; gap: 6px; }
+.preview-actions [data-explain] { color: var(--gold); }
+.preview-actions [data-inspect] { background: transparent; padding: 0; border: 0; color: var(--muted); }
+.preview-actions [data-inspect]:hover { color: var(--text); }
+.preview-actions [data-inspect]::after { content: '+'; }
+.preview-actions [aria-expanded=true]::after { content: '−'; }
 .inspection > div { display: grid; grid-template-columns: 1fr auto; border-top: 1px solid var(--border); padding-top: 6px; margin-top: 6px; font-size: 11px; }
 .inspection small { grid-column: 1/-1; font-size: 10px; }
 .inspection b { color: var(--text); }
