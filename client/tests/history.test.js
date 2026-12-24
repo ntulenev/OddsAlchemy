@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mergeHistory, visibleHistory, outputAge } from '../src/history.js';
+import { clock, inputAge, mergeHistory, outputAge, price, visibleHistory } from '../src/history.js';
 
 const line = { fixture: 1, market: 'Winner', prices: [2, 4, 4], selected: [1] };
 const sample = at => ({ ...line, at });
@@ -33,4 +33,27 @@ test('age reflects the oldest selected outcome and excludes standby providers', 
   ];
   assert.equal(outputAge({ ...line, inputs }, 1100), '600 ms');
   assert.equal(outputAge({ ...line, inputs, selected: [] }, 1100), '—');
+});
+
+test('a kickoff drops retired lines and keeps existing upcoming odds during quiet ticks', () => {
+  const series = new Map();
+  const upcoming = { ...line, fixture: 2 };
+  const handoff = Date.UTC(2026, 11, 25);
+  const previous = { ...upcoming, at: handoff - 1000 };
+  mergeHistory(series, { at: previous.at, changes: [sample(previous.at), previous] });
+  mergeHistory(series, { at: handoff, fixtures: [{ id: 2 }, { id: 3 }, { id: 4 }], changes: [] });
+  assert.equal(series.has('1Winner'), false);
+  assert.deepEqual(series.get('2Winner'), [previous]);
+  assert.equal(clock(previous.at), '23:59:59');
+  assert.equal(clock(handoff), '00:00:00');
+});
+
+test('a new or suspended line cannot inherit prices or an age from another fixture', () => {
+  const suspended = { ...line, fixture: 4, prices: [], selected: [] };
+  const visible = visibleHistory(new Map(), suspended, 2000, 60);
+  assert.deepEqual(visible, [{ at: 2000, prices: [], selected: [] }]);
+  assert.equal(inputAge({ quotes: [] }, 2000), null);
+  assert.equal(price(visible[0].prices[0]), '—');
+  const inputs = [{ id: 1, quotes: [{ source: 500 }] }];
+  assert.equal(outputAge({ ...line, inputs }, 2000), '1.5 s');
 });

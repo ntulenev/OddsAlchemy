@@ -120,6 +120,8 @@ npm run test:e2e
 
 Run `./tools/Test-Coverage.ps1` in PowerShell to test the Release build and measure C# line and branch coverage. It merges OpenCover hits across test projects so a line exercised by multiple projects counts once. Each run writes fresh reports under `artifacts/coverage`. To inspect a previous run, pass its directory with `-ResultsDirectory`.
 
+From `client`, run `node --test --experimental-test-coverage --test-coverage-include="src/*.js" tests/*.test.js` to measure the JavaScript modules imported by the unit tests. These cover recipe presets, pricing explanations and chart history. The separate Playwright suite exercises the portal against a running server.
+
 The optional PowerShell check `./tools/Test-BuildRules.ps1` builds temporary positive and negative probes for the shared compiler rules. Pass `-MSBuild` with the Visual Studio MSBuild executable path to use that compiler host.
 
 See [Market research and UI decisions](docs/market-research.md) for the public references behind the controls.
