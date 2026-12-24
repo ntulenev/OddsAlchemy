@@ -68,7 +68,7 @@ Close the explanation and click **Apply rules**. Under **Synthetic Odds**, selec
 
 Pause Atlas in **Source selection**. The pre-match blend redistributes its weight across the remaining eligible providers. Resume Atlas when finished. **Pause view** freezes only your screen.
 
-Applied rules and provider changes affect everyone connected to the same server. An unpublished draft belongs to the current tab and disappears on reload.
+Applied rules and provider changes affect everyone connected to the same server. Rule Builder follows published changes until you start editing. Your draft stays in the current tab, even if another viewer publishes new rules. **Discard changes** loads the latest published rules. Reloading the tab clears its drafts.
 
 ## Luna’s guide
 
