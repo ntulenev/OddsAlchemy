@@ -9,6 +9,27 @@ namespace Logic.Tests;
 public sealed class ScheduleTests
 {
     [Fact]
+    public void ProviderActivityCannotChangeGoalsInScheduleExtensions()
+    {
+        var running = new MatchSimulation(_start, new Random(17));
+        var idle = new MatchSimulation(_start, new Random(17));
+        var atlas = FeedProfile.Create(new(1));
+        for (var now = _start; now < _start.AddSeconds(5); now += running.Tick)
+        {
+            _ = running.Advance(now, [atlas]);
+        }
+
+        var later = _start.AddHours(6);
+        var expected = idle.Advance(later, [atlas]).Window.Fixtures;
+        var actual = running.Advance(later, [atlas]).Window.Fixtures;
+        for (int i = 0; i < expected.Length; i++)
+        {
+            Assert.Equal(expected[i].Id, actual[i].Id);
+            Assert.Equal<Goal>(expected[i].Goals, actual[i].Goals);
+        }
+    }
+
+    [Fact]
     public void EveryFeedHandsOffWithoutRetiredEventsOrMissingOpeningOdds()
     {
         var sim = new MatchSimulation(_start, new Random(19));
@@ -35,26 +56,24 @@ public sealed class ScheduleTests
     [Fact]
     public void GoalsStayHiddenUntilScoredAndOnlyCloseDecidedTotals()
     {
-        var schedule = new MatchSchedule(_start, new Random(73));
-        var window = schedule.Advance(_start);
-        var match = window.Fixtures[0] with
-        {
-            Goals = [new(TimeSpan.FromMinutes(10), true),
-                new(TimeSpan.FromMinutes(20), false),
-                new(TimeSpan.FromMinutes(30), true)]
-        };
-        Assert.Equal(new Score(0, 0), match.ScoreAt(_start.AddMinutes(9)));
-        Assert.Equal(new Score(1, 0), match.ScoreAt(_start.AddMinutes(10)));
-        Assert.Equal(new Score(1, 1), match.ScoreAt(_start.AddMinutes(20)));
-        var at = _start.AddMinutes(30);
-        Assert.Equal(new Score(2, 1), match.ScoreAt(at));
         var engine = new OddsEngine(Options.Create(new SimulationOptions()));
-        var sim = new MatchSimulation(_start, new Random(73));
-        var frame = sim.Advance(at, engine.Feeds);
-        engine.Process(frame with
-        {
-            Window = window with { Fixtures = window.Fixtures.SetItem(0, match) }
-        });
+        var sim = new MatchSimulation(_start, new Random(21));
+        var opening = sim.Advance(_start, engine.Feeds);
+        engine.Process(opening);
+        var match = opening.Window.Fixtures[0];
+        var first = match.Kickoff + match.Goals[0].Minute;
+        var second = match.Kickoff + match.Goals[1].Minute;
+        var third = match.Kickoff + match.Goals[2].Minute;
+        Assert.Equal(new Score(0, 0), match.ScoreAt(first.AddTicks(-1)));
+        Assert.False(match.ScoreAt(third.AddTicks(-1)).TotalDecided);
+        Assert.True(match.ScoreAt(third).TotalDecided);
+
+        engine.Process(sim.Advance(second, engine.Feeds));
+        Assert.NotEmpty(engine.Read(false).Markets[1].Prices);
+        var scored = sim.Advance(third, engine.Feeds);
+        Assert.DoesNotContain(scored.Updates,
+            q => q.Key == new MarketKey(match.Id, Market.Total25));
+        engine.Process(scored);
         var snapshot = engine.Read(false);
         Assert.NotEmpty(snapshot.Markets[0].Prices);
         Assert.Empty(snapshot.Markets[1].Prices);

@@ -26,7 +26,7 @@ public interface IMatchSimulation
     /// Current simulation time.
     /// </param>
     /// <param name="feeds">
-    /// Active source profiles for this tick.
+    /// Profiles for this tick with IDs in the supported provider range.
     /// </param>
     Frame Advance(DateTimeOffset now, ImmutableArray<FeedProfile> feeds);
 }

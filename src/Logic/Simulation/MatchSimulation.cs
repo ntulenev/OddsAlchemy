@@ -18,14 +18,16 @@ public sealed class MatchSimulation : IMatchSimulation
     /// The UTC instant of the first kickoff.
     /// </param>
     /// <param name="random">
-    /// Session random source for goals, prices and delivery jitter.
+    /// Seeds independent streams for the schedule and each provider.
     /// </param>
     public MatchSimulation(DateTimeOffset start, Random random)
     {
         ArgumentNullException.ThrowIfNull(random);
         Kickoff = start;
-        _random = random;
-        _schedule = new(start, random);
+        _schedule = new(start, new Random(random.Next()));
+        // Assign streams by provider ID before any feed can pause or publish.
+        _providerRandom = [.. Enumerable.Range(1, SimulationOptions.MAX_FEEDS)
+            .Select(_ => new Random(random.Next()))];
     }
 
     /// <inheritdoc />
@@ -37,6 +39,11 @@ public sealed class MatchSimulation : IMatchSimulation
     /// <inheritdoc />
     public Frame Advance(DateTimeOffset now, ImmutableArray<FeedProfile> feeds)
     {
+        foreach (var feed in feeds)
+        {
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(feed.Id.Value,
+                _providerRandom.Length, nameof(feeds));
+        }
         var window = _schedule.Advance(now);
         var match = window.Fixtures[0];
         var score = match.ScoreAt(now);
@@ -110,10 +117,11 @@ public sealed class MatchSimulation : IMatchSimulation
         long sequence, DateTimeOffset now, bool refresh, long rotation)
     {
         var key = new MarketKey(fixture.Id, market);
+        var random = _providerRandom[feed.Id.Value - 1];
         var prices = MatchScenario.Prices(fixture, market, now, feed.Quality,
-            _random);
+            random);
         int jitter = Math.Min(MAX_JITTER, feed.LatencyMs / JITTER_DIVISOR);
-        int latency = feed.LatencyMs + _random.Next(-jitter, jitter + 1);
+        int latency = feed.LatencyMs + random.Next(-jitter, jitter + 1);
         var arrival = refresh ? now : now.AddMilliseconds(latency);
         for (int i = 0; i < prices.Length; i++)
         {
@@ -130,7 +138,7 @@ public sealed class MatchSimulation : IMatchSimulation
     private const int JITTER_TOLERANCE = 2;
     private static readonly TimeSpan _tick = TimeSpan.FromMilliseconds(125);
     private static readonly Market[] _markets = Enum.GetValues<Market>();
-    private readonly Random _random;
+    private readonly Random[] _providerRandom;
     private readonly MatchSchedule _schedule;
     private readonly PriorityQueue<Quote, DateTimeOffset> _pending = new();
     private readonly Dictionary<(FeedId, FixtureId),
