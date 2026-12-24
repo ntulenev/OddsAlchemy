@@ -105,3 +105,25 @@ body { padding-bottom: var(--guide-space, 0); }
   footer { padding-right: 62px; gap: 6px; font-size: 11px; }
   body:has(#guide:not([hidden])) #message { top: 10px; bottom: auto; }
 }
+
+/* The guide has its own row so all supplier controls remain scrollable. */
+#explanation #guide {
+  position: static; flex: none; width: 100%; max-height: 42dvh;
+  border: none; border-top: 1px solid #796195; border-radius: 0;
+  padding: 14px 22px; box-shadow: none;
+  display: grid; grid-template-columns: minmax(200px, 30%) 1fr; gap: 8px 26px;
+  align-items: center;
+}
+#explanation #guide-topic { margin: 0; min-width: 0; }
+#explanation #guide-text { grid-area: 1 / 2; margin: 0; font-size: 13px; }
+#explanation .guide-head img { width: 44px; height: 48px; }
+#explanation .guide-target { outline-offset: 3px; }
+#explanation .explain-toolbar.guide-target { outline-offset: -3px; }
+#explanation .supplier-checks.guide-target { outline-offset: -2px; }
+@media (max-width: 700px) {
+  #explanation #guide { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 10px 14px; }
+  #explanation #guide-text { grid-area: auto; font-size: 12px; }
+  #explanation .guide-head img { width: 34px; height: 37px; }
+  #explanation .guide-head strong { font-size: 14px; }
+  #explanation #guide-topic { height: 32px; }
+}

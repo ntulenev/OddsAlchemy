@@ -70,7 +70,7 @@ function path(trace, line, feeds, at, fixture) {
   }).join('');
   const rule = trace.steps.at(-1).rule;
   const order = rule.sources.map(s => feeds.find(f => f.id === s.id).name);
-  const details = rule.strategy === 'Priority' ? 'First eligible in order · ' + order.join(' → ')
+  const details = rule.strategy === 'Priority' ? 'First eligible in order · ' + order.join(' → ') + '.'
     : rule.strategy === 'Freshest' ? 'Most recent oldest quote wins. Ties follow provider order.'
       : 'Only eligible providers with positive weights contribute.';
   return `<p>${fixture.league} · ${phase}</p><ol class="rule-path">${steps}</ol>
@@ -97,7 +97,7 @@ function contents(data, version, selected) {
       </div><p>Expand a provider to check timing, quality and margin limits.</p>
     </section>
     <section><h3><span>02</span>Rule selection</h3>${path(trace, line, data.feeds, data.at, data.fixture)}</section>
-    <section><h3><span>03</span>${labels[selected]} calculation</h3>
+    <section class="price-calculation"><h3><span>03</span>${labels[selected]} calculation</h3>
       ${calculation(line, trace, data.feeds, selected, labels[selected])}
     </section>`;
 }
@@ -115,6 +115,30 @@ export function createExplanation($, fetch) {
     dialog.querySelectorAll('[data-version]').forEach(button =>
       button.setAttribute('aria-pressed', button.dataset.version === version));
     body.innerHTML = contents(data, version, outcome);
+    const line = data[version];
+    const label = outcomes(line.market)[outcome];
+    const result = line.prices[outcome];
+    const priceText = version === 'draft' ? 'draft' : 'published';
+    const trace = data[version + 'Trace'];
+    const rule = trace.steps.at(-1).rule;
+    const names = line.selected.map(id => data.feeds.find(f => f.id === id).name);
+    const math = body.querySelector('.price-calculation');
+    if (result == null) {
+      math.dataset.guideText = 'There’s no calculation for a suspended market. Check the last rule to see whether it lacked eligible providers or the result was already decided.';
+    } else if (rule.strategy === 'Blend') {
+      math.dataset.guideText = `For ${label}, the engine removes each selected provider’s margin. Then it averages the probabilities by weight, inverts the result and applies a ${rule.marginPercent ?? 0}% margin.`;
+    } else {
+      const why = rule.strategy === 'Priority' ? 'first in the eligible order' : 'the freshest complete line';
+      const adjustment = rule.marginPercent == null ? 'The original price carries through.'
+        : `The calculation removes the provider’s margin and applies the ${rule.marginPercent}% target.`;
+      math.dataset.guideText = `${names[0]} supplied the ${label} price. It was ${why}. ${adjustment}`;
+    }
+    body.querySelector('.explain-result').dataset.guideText = result == null
+      ? `The ${priceText} market is suspended. ${line.reason} Check the highlighted rule and excluded suppliers above.`
+      : `The ${priceText} ${label} price is ${price(result)}. `
+        + (trace.fairPrices.length
+          ? 'The engine applied the target margin and rounded to two decimals, with a minimum price of 1.01.'
+          : 'The selected provider’s price passes through unchanged because no margin target was set.');
     body.querySelectorAll('details').forEach(d => { d.open = expanded.has(d.dataset.provider); });
   }
 
@@ -174,7 +198,7 @@ export function createExplanation($, fetch) {
       refresh.disabled = false;
       render();
       dialog.showModal();
-      dialog.scrollTop = 0;
+      dialog.querySelector('.explain-scroll').scrollTop = 0;
     }
   };
 }

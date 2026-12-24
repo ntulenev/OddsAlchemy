@@ -21,7 +21,9 @@ Open [localhost:5076](http://localhost:5076). The build restores the locked brow
 5. Select **Explain odds** on a preview match. Switch between **Draft** and **Published** to see how each rule set priced the same tick. Choose an outcome and expand providers to inspect timing, quality, the margin checks and any exclusions. **Refresh snapshot** captures new quotes without applying changes. **Compare inputs** keeps the compact comparison in the preview.
 6. **Apply rules** publishes the whole selected market across all matches. On **Synthetic Odds**, select a fixture to see its odds, oldest required input and source changes. Pause a provider to trigger fallback. **Pause view** freezes just this tab.
 
-Click or tap Luna, the witch in the lower-right corner, to open the guide for the current page. Pick any topic to jump to a highlighted control or follow the steps with **Next**. The guide never applies settings. Press Escape or use the close button to dismiss it.
+Luna opens automatically on the first successful visit in each browser profile. Visiting the root starts the tour at **Data Providers Setup**. A direct link starts on the requested page. The only browser preference the demo writes is `oddsAlchemy.luna.seen` in local storage. Clearing that key brings the welcome tour back. With browser storage blocked, use the manual guide.
+
+Click or tap Luna, the witch in the lower-right corner, to reopen the guide for the current page. Pick any topic to jump to a highlighted control or follow the steps with **Next**. On **Rule Builder**, choose **Explain odds** in Luna’s topics and press **Next** to open the first match, or open any match yourself. Inside the snapshot, **Luna’s guide** starts the walkthrough for the selected match. The guide never applies settings. Press Escape or use the close button to dismiss it.
 
 All viewers share published rules and simulator settings. Editing a draft affects only that tab. Reloading discards unpublished drafts. The demo has no authentication and is intended for local use.
 
