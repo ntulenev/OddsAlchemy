@@ -13,20 +13,22 @@
   <header>
     <div class="wrap bar">
       <a class="brand" href="#/builder"><img width="40" height="40" src="/mark.svg" alt=""><span>Odds<em>Alchemy</em></span></a>
-      <nav aria-label="Workspace">
-        <a href="#/builder"><i data-icon="Workflow"></i>Synthetic builder</a>
-        <a href="#/output"><i data-icon="ChartSpline"></i>Synthetic output</a>
-        <a href="#/inputs"><i data-icon="Radio"></i>Input feeds</a>
-
-        <a href="#/simulator"><i data-icon="SlidersHorizontal"></i>Simulator</a>
+      <nav aria-label="Odds pipeline">
+        <a href="#/inputs"><img src="/providers.svg" alt="">Input odds providers</a>
+        <span class="flow" aria-hidden="true"></span>
+        <a href="#/builder"><img src="/cauldron.svg" alt="">Rule builder</a>
+        <span class="flow" aria-hidden="true"></span>
+        <a href="#/output"><img src="/elixir.svg" alt="">Synthetic output</a>
       </nav>
-      <div class="connection"><span id="live" role="status">Connecting</span>
+      <div class="connection">
+      <a class="simulator-link" href="#/simulator"><i data-icon="SlidersHorizontal"></i>Simulator</a>
+      <span id="live" role="status">Connecting</span>
       <time id="clock"></time></div>
     </div>
   </header>
   <main class="wrap">
     <div class="page-heading">
-      <div class="row"><h1 id="page-title">Synthetic builder</h1><span class="demo"><i data-icon="FlaskConical"></i>Demo</span></div>
+      <div class="row"><h1 id="page-title">Rule builder</h1><span class="demo"><i data-icon="FlaskConical"></i>Demo</span></div>
       <div class="actions">
         <button id="freeze" hidden></button>
         <a href="#/builder" class="button primary" id="edit" hidden><i data-icon="SlidersHorizontal"></i>Edit rules</a>

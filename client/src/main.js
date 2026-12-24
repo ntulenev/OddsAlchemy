@@ -10,7 +10,7 @@ import { createBuilder } from './builder.js';
 
 function createWorkspace({ document, window, fetch }) {
   const $ = query => document.querySelector(query);
-  const links = [...document.querySelectorAll('nav a')];
+  const links = [...document.querySelectorAll('nav a, .simulator-link')];
   const view = { fixture: 1, market: 'Winner', seconds: 60 };
   const series = new Map();
   const builder = createBuilder($, fetch, notify, () => current, save, market => {

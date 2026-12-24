@@ -14,12 +14,12 @@ Open [localhost:5076](http://localhost:5076). The build restores the locked brow
 
 ## Try a feed
 
-1. Open **Synthetic builder** and choose **Match winner · 1X2**.
+1. Open **Rule builder** and choose **Match winner · 1X2**.
 2. Choose **Live + pre-match**. The first step takes the freshest eligible live market. The second blends upcoming matches with a target margin. The default rule handles missing coverage.
 3. Add, duplicate or move rules. Each condition in one rule must match. A match can use **Try next rule** when coverage is insufficient, or **Suspend** to stop. The last rule always suspends if no usable line remains.
 4. Use **Compare inputs** to inspect raw prices, exclusions and published prices alongside the draft. The preview compares both calculations at the same tick. **Apply rules** publishes the whole selected market across all matches.
 5. On **Synthetic output**, select a fixture to see its odds, oldest required input and source changes. Pause a provider to trigger fallback. **Pause view** freezes just this tab.
-6. In **Simulator**, set Atlas latency to 4000 ms to exceed the default age limit. Use **Reset profiles** to recover. **Input feeds** shows arrival and source times and the latest accepted events.
+6. In **Simulator**, set Atlas latency to 4000 ms to exceed the default age limit. Use **Reset profiles** to recover. **Input odds providers** shows arrival and source times and the latest accepted events.
 
 All viewers share published rules and simulator settings. Editing a draft affects only that tab. Reloading discards unpublished drafts. The demo has no authentication and is intended for local use.
 

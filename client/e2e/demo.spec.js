@@ -46,7 +46,7 @@ test('draft rules preview suspensions, validate weights and apply without restar
   await expect(page.locator('#preview')).toContainText('Beacon');
   await page.getByRole('button', { name: 'Apply rules' }).click();
   await expect(page.locator('#reason')).toContainText('Beacon selected');
-  await page.getByRole('link', { name: 'Synthetic builder' }).click();
+  await page.getByRole('link', { name: 'Rule builder' }).click();
   await page.getByLabel('Priority').check();
   await page.getByLabel('Atlas weight').fill('60');
   await page.getByLabel('Cascade weight').fill('10');
@@ -81,7 +81,7 @@ test('late inputs become stale, reset recovers, and filters follow the selected 
 
 test('mobile workspace fits the viewport and all routes remain usable', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const name of ['Synthetic output', 'Input feeds', 'Synthetic builder', 'Simulator']) {
+  for (const name of ['Synthetic output', 'Input odds providers', 'Rule builder', 'Simulator']) {
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
