@@ -1,6 +1,12 @@
+<img align="right" width="124" src="src/OddsAlchemy/wwwroot/witch.png" alt="Luna, the OddsAlchemy mascot, holding a potion">
+
 # OddsAlchemy
 
-Build and compare synthetic football odds in a local, real-time sandbox. One ASP.NET Core process owns the entire demo. All matches, source quotes, rules, settings and history live in memory. Restarting creates a new schedule and resets the session.
+OddsAlchemy is an **interactive demo of how to build a synthetic football odds feed**. It simulates several odds providers and lets you combine their prices into one feed. Change a rule in the browser, compare it with the published result, and inspect the arithmetic behind any price.
+
+**Luna** is the portal’s mascot and guide. Click her in the lower-right corner to explore the controls or follow the [walkthrough](#build-a-feed) below.
+
+Everything runs in one ASP.NET Core process. Matches, quotes, rules and history stay in memory. Restarting resets the demo. No real provider accounts, database or wagering services are involved.
 
 ## Run
 
@@ -10,32 +16,65 @@ Install the .NET 10 SDK and Node.js 22 or 24 with npm. From the repository root 
 dotnet run --project src/OddsAlchemy
 ```
 
-Open [localhost:5076](http://localhost:5076). The build restores the locked browser dependencies and bundles the client. The running app uses local assets and simulated feeds. It has no database, external broker, provider account, wagering or settlement.
+Open [localhost:5076](http://localhost:5076). The build restores the locked browser dependencies and bundles the client. The default profile binds to localhost.
 
 ### Run on a trusted network
 
-The app accepts any HTTP host name (`AllowedHosts` is `*`). The default launch profile listens on localhost. To listen on all network interfaces instead, start the demo with the `lan` profile.
+The app accepts any HTTP host name (`AllowedHosts` is `*`). To listen on all network interfaces instead, start the demo with the `lan` profile.
 
 ```sh
 dotnet run --project src/OddsAlchemy --launch-profile lan
 ```
 
-Open `http://<server-name-or-IP>:5076` from another device. Anyone who can reach the demo can change the shared rules and provider settings. Use this profile only on a trusted network.
+Open `http://<server-name-or-IP>:5076` from another device. The demo has no authentication. Anyone who can reach it can change the shared rules and provider settings. Use this profile only on a trusted network.
 
-## Try a feed
+## Build a feed
 
-1. Open **Data Providers Setup**. Choose live and pre-match intervals for each provider, then click **Apply** on its row. To simulate a delayed feed, set Atlas latency to 4000 ms. **Reset profiles** restores provider defaults.
-2. In **Input Odds**, select a match to see each provider’s update interval, prices, age and eligibility. The event log shows the latest arrivals across matches.
-3. Open **Rule Builder** and choose **Match winner · 1X2**. Try the **Live + pre-match** preset. The first step takes the freshest eligible live market. The second blends upcoming matches with a target margin. The default rule handles missing coverage.
-4. Add, duplicate or move rules. Each condition in one rule must match. A match can use **Try next rule** when coverage is insufficient, or **Suspend** to stop. The last rule always suspends if no usable line remains.
-5. Select **Explain odds** on a preview match. Switch between **Draft** and **Published** to see how each rule set priced the same tick. Choose an outcome and expand providers to inspect timing, quality, the margin checks and any exclusions. **Refresh snapshot** captures new quotes without applying changes. **Compare inputs** keeps the compact comparison in the preview.
-6. **Apply rules** publishes the whole selected market across all matches. On **Synthetic Odds**, select a fixture to see its odds, oldest required input and source changes. Pause a provider to trigger fallback. **Pause view** freezes just this tab.
+This example follows the **draw** price for **Real Montaña vs Valencia Norte** from the original quotes to the published result. The screenshots come from one session. Your simulated prices will vary.
 
-Luna opens automatically on the first successful visit in each browser profile. Visiting the root starts the tour at **Data Providers Setup**. A direct link starts on the requested page. The only browser preference the demo writes is `oddsAlchemy.luna.seen` in local storage. Clearing that key brings the welcome tour back. With browser storage blocked, use the manual guide.
+### 1. Set up the providers
 
-Click or tap Luna, the witch in the lower-right corner, to reopen the guide for the current page. Pick any topic to jump to a highlighted control or follow the steps with **Next**. On **Rule Builder**, choose **Explain odds** in Luna’s topics and press **Next** to open the first match, or open any match yourself. Inside the snapshot, **Luna’s guide** starts the walkthrough for the selected match. Luna winks and waves on hover or keyboard focus. During the walkthrough she points out controls, inspects settings and celebrates results. Reduced motion keeps the expressions and skips the movement. The guide never applies settings. Press Escape or use the close button to dismiss it.
+Open **Data Providers Setup**. Atlas and Beacon publish a full market each time. Cascade rotates through individual outcomes. For this example, keep the default 30-second pre-match interval. At kickoff, each provider switches to its faster live interval.
 
-All viewers share published rules and simulator settings. Editing a draft affects only that tab. Reloading discards unpublished drafts. The demo has no authentication.
+![Provider settings for Atlas, Beacon and Cascade with separate live and pre-match intervals, latency, quality and update mode](docs/screenshots/providers.png)
+
+### 2. Compare the incoming odds
+
+In **Input Odds**, select the first upcoming match and **1X2** (home win, draw, away win). Check **Coverage** for all three outcomes and **Age** for the oldest quote. The initial priority rule selects Atlas, so its draw price of **3.19** also appears in the Synthetic Odds row.
+
+![Input odds for Real Montaña and Valencia Norte with Atlas selected and two providers on standby](docs/screenshots/inputs.png)
+
+### 3. Build a weighted pre-match rule
+
+In **Rule Builder**, choose **Match winner · 1X2**, load **Live + pre-match**, then select **Rule 2**. The first rule uses the freshest complete market during live play. The second combines pre-match prices with weights of 60 for Atlas, 30 for Beacon and 10 for Cascade. Leave the target margin at 3%.
+
+The preview updates before you publish. Try changing a weight or the minimum quality, then reload the preset to follow the example. If too few providers qualify, **Try next rule** moves to the next step. **Suspend** stops pricing for that market.
+
+![Rule Builder with the pre-match weighted blend selected, editable source weights and live previews for three matches](docs/screenshots/builder.png)
+
+### 4. Trace the draw price
+
+Select **Explain odds** on the first upcoming match, then **Draw**. The panel holds the quotes at one instant. Compare **Draft** and **Published** against those same inputs, or expand a provider to see why it qualified. **Refresh snapshot** captures a new instant.
+
+In this example, the engine removes each provider’s margin by normalizing the three implied probabilities. It combines the resulting draw probabilities using the weights above. A weighted probability of **30.0763%** gives fair odds of **3.324874**. Dividing by **1.03** adds the target margin. Rounding to two decimal places gives **3.23**.
+
+![Odds explained with provider prices, the skipped live rule, the applied pre-match blend and the draw calculation](docs/screenshots/calculation.png)
+
+### 5. Publish and test an outage
+
+Close the explanation and click **Apply rules**. Under **Synthetic Odds**, select the same fixture. **Source selection** shows the three contributing providers. In this snapshot the published draw price has changed from **3.19** to **3.23**. The chart and schedule update as new quotes arrive.
+
+![Published draw price and source weights above a schedule of one live match and two pre-match fixtures](docs/screenshots/output.png)
+
+Pause Atlas in **Source selection**. The pre-match blend redistributes its weight across the remaining eligible providers. Resume Atlas when finished. **Pause view** freezes only your screen.
+
+Applied rules and provider changes affect everyone connected to the same server. An unpublished draft belongs to the current tab and disappears on reload.
+
+## Luna’s guide
+
+Luna opens automatically on the first successful visit. The home page starts with **Data Providers Setup**. A direct link starts with the requested page. To repeat a tour, click Luna and pick a topic. Inside **Odds explained**, choose **Luna’s guide** to follow the selected calculation. The guide never applies settings.
+
+The browser stores only the first-visit flag `oddsAlchemy.luna.seen` in local storage. Clearing that key brings back the welcome tour. The manual guide works with storage blocked.
 
 ## Simulation
 
@@ -43,10 +82,6 @@ All viewers share published rules and simulator settings. Editing a draft affect
 - Scorelines range from 0–0 to 3–3. Illustrative weights favor low scores. Each match gets private randomized goal times. The browser only receives goals already scored. Prices move with the score, remaining time and provider noise. The Total 2.5 market closes after the third goal.
 - The first chart includes 125 seconds of simulated pre-match activity. Each provider publishes pre-match odds every 30 seconds by default (configurable from 1 to 600 seconds). At kickoff the visible window opens with complete prices and the current match switches to live timing (250–5000 ms). Goals refresh the live match alone. Single-outcome providers rotate independently for each match. Delayed and duplicate messages cannot overwrite newer outcomes.
 - Set `Simulation__FeedCount` from 1 to 8 before startup to change the number of sources. The default is three. The application validates this option on startup.
-
-## Follow a calculation
-
-Try **Live + pre-match** and explain an upcoming match. The engine skips the live rule and evaluates the pre-match blend. The explanation lists each provider’s complete line, the effective age limit, its weight and the selection decision. Below that, follow the calculation for Home, Draw or Away from implied probabilities through normalization, weighting, the 3% target margin and final rounding. A suspension shows the reason in place of a price. The snapshot stays fixed while the simulation continues.
 
 ## Pricing rules
 
@@ -57,17 +92,21 @@ Each market supports up to 12 ordered steps including the default. Live filters 
 - With at least three eligible feeds, the optional deviation guard compares each fair outcome probability with its median in percentage points. An outlier excludes the entire provider market. The minimum-feed check runs after exclusions.
 - Blank target margin keeps the source price for selection rules and gives fair prices for blends. Zero explicitly removes margin. Positive targets add an overround before rounding. The 1.01 floor and rounding can change the realized margin. Pricing parameters are illustrative.
 
-## Implementation and verification
+## How the feed works
 
-The solution groups production code under `src`, one test project per tested layer under `tests`, and the shared Roslyn analyzer under `tools`.
+The same pricing code powers the preview, the explanation and the published board. Follow a quote through the [solution](OddsAlchemy.slnx) in this order.
 
-- `Models` owns the match schedule, quotes and pricing rules. It has no project dependencies.
-- `Abstractions` defines separate contracts for reading the board, editing providers, managing rules, and processing simulation frames.
-- `Logic` coordinates a single in-memory session and generates match frames. Supplying the same start time, random seed, profiles and ticks reproduces a simulation.
-- `Transport` translates the domain model to and from the HTTP and SignalR formats.
-- `OddsAlchemy` composes the services and owns the clock, bounded channel, background workers, HTTP endpoints, SignalR hub and bundled client.
+| Stage | Implementation |
+| --- | --- |
+| Simulate | [MatchSimulation](src/Logic/Simulation/MatchSimulation.cs) generates scheduled prices and queues deliveries using each provider’s timing settings. |
+| Ingest | [FeedSimulator](src/OddsAlchemy/Workers/FeedSimulator.cs) writes batches to a bounded in-memory channel. [OddsEngine](src/Logic/OddsEngine.cs) checks the frame and provider roster before recording accepted quotes. |
+| Price | [MarketBook](src/Models/Markets/MarketBook.cs) keeps the latest valid update per provider, fixture, market and outcome. [Recipe](src/Models/Policies/Recipe.cs) evaluates the ordered rules. [Pricing](src/Models/Policies/Pricing.cs) selects or blends eligible prices and applies the margin. |
+| Preview | [The HTTP endpoints](src/OddsAlchemy/Routing/DemoEndpoints.cs) accept a draft at `POST /api/rules/preview`. The engine evaluates both rule sets on one snapshot. `PUT /api/rules` publishes a validated recipe for the selected market. |
+| Deliver | The [browser client](client/src/main.js) loads `GET /api/board` and receives updates twice per second through SignalR at `/live`. The board retains three minutes of output changes and 15 accepted ticks per provider. |
 
-Three minutes of output changes and 15 accepted ticks per input are retained. The hub sends current state and overlapping recent changes twice per second.
+The [application interfaces](src/Abstractions/Application) separate board reads, provider changes and rule editing. [Models](src/Models) has no project dependencies. [Transport](src/Transport) converts typed domain values to the HTTP and SignalR formats. The [web host](src/OddsAlchemy/Hosting) wires the services together and supplies the running release shown beside **Demo** on every page.
+
+## Verify the build
 
 ```sh
 dotnet test OddsAlchemy.slnx
