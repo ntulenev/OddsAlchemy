@@ -5,6 +5,41 @@ namespace Models.Tests;
 public sealed class MarketBookTests
 {
     [Fact]
+    public void PartialUpdatesCannotReplaceOtherOutcomesOrRegressTime()
+    {
+        var book = new MarketBook();
+        var key = new MarketKey(new(1), Market.Winner);
+        var feeds = new ProviderRoster(1).Profiles;
+        var policy = PricingRule.Create(Market.Winner, feeds);
+        var first = new Quote(new(1), key, 0, 2m, _start, _start, 1, false);
+        Assert.True(book.Accept(first));
+        Assert.False(book.Accept(first with { Odds = 3m }));
+        Assert.False(book.Accept(first with
+        {
+            Sequence = 2,
+            SourceTime = _start.AddSeconds(-1)
+        }));
+        Assert.False(book.Accept(first with { Sequence = 0 }));
+        Assert.False(book.Accept(first with { Outcome = 3 }));
+        Assert.True(book.Accept(first with { Key = new(new(2), Market.Winner) }));
+        Assert.True(book.Accept(first with { Key = new(new(1), Market.Total25) }));
+        Assert.True(book.Accept(first with { Outcome = 1, Odds = 4m }));
+        var partial = book.Evaluate(key, policy, feeds, _start);
+        Assert.Empty(partial.Prices);
+        Assert.Equal("Incomplete", partial.Inputs[0].Exclusion);
+
+        Assert.True(book.Accept(first with { Outcome = 2, Odds = 4m }));
+        Assert.Equal<decimal>([2m, 4m, 4m],
+            book.Evaluate(key, policy, feeds, _start).Prices);
+        Assert.True(book.Accept(first with
+        {
+            Sequence = 2,
+            Suspended = true
+        }));
+        Assert.Empty(book.Evaluate(key, policy, feeds, _start).Prices);
+    }
+
+    [Fact]
     public void OverridesAndProbabilityDeviationFilterWholeProviderLines()
     {
         ImmutableArray<FeedProfile> feeds =

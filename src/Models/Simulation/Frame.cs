@@ -17,4 +17,29 @@ namespace Models;
 public sealed record Frame(
     DateTimeOffset Time,
     MatchWindow Window,
-    ImmutableArray<Quote> Updates);
+    ImmutableArray<Quote> Updates)
+{
+    /// <summary>
+    /// A frame must contain a complete schedule and an initialized arrival batch.
+    /// </summary>
+    public bool IsValid =>
+        Window is not null && Window.Covers(Time) && !Updates.IsDefault;
+
+    /// <summary>
+    /// Filters future arrivals, retired matches and prices from a previous phase.
+    /// </summary>
+    /// <param name="quote">
+    /// Arrival to check against the frame clock and visible fixtures.
+    /// </param>
+    public bool CanDeliver(Quote quote)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        if (quote.ReceivedAt > Time)
+        {
+            return false;
+        }
+        var fixture = Window.Fixtures.FirstOrDefault(f => f.Id == quote.Key.Fixture);
+        return fixture is not null
+            && (Time < fixture.Kickoff || quote.SourceTime >= fixture.Kickoff);
+    }
+}

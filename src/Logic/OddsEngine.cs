@@ -22,11 +22,10 @@ public sealed class OddsEngine : IOddsEngine
     public OddsEngine(IOptions<SimulationOptions> options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        _feeds = [.. Enumerable.Range(1, options.Value.FeedCount)
-            .Select(i => FeedProfile.Create(new(i)))];
-        _history = new(_feeds);
+        _roster = new(options.Value.FeedCount);
+        _history = new(_roster.Profiles);
         _policies = [.. Enum.GetValues<Market>()
-            .Select(m => Recipe.CreateDefault(m, _feeds))];
+            .Select(m => Recipe.CreateDefault(m, _roster.Profiles))];
     }
 
     /// <inheritdoc />
@@ -36,7 +35,7 @@ public sealed class OddsEngine : IOddsEngine
         {
             lock (_gate)
             {
-                return _feeds;
+                return _roster.Profiles;
             }
         }
     }
@@ -47,23 +46,22 @@ public sealed class OddsEngine : IOddsEngine
         ArgumentNullException.ThrowIfNull(frame);
         lock (_gate)
         {
-            if (_window is not null && frame.Time < _now)
+            if (!frame.IsValid || _window is not null && frame.Time < _now)
             {
                 return;
             }
             _now = frame.Time;
-            if (_window != frame.Window)
+            if (_window is null || !frame.Window.HasSameFixtures(_window))
             {
-                _window = frame.Window;
                 _book = new MarketBook();
                 _markets = [];
-                _history = new(_feeds);
+                _history = new(_roster.Profiles);
             }
+            _window = frame.Window;
             foreach (var quote in frame.Updates)
             {
-                if (quote.ReceivedAt <= _now && quote.Feed.Value > 0
-                    && quote.Feed.Value <= _feeds.Length
-                    && frame.Window.Fixtures.Any(f => f.Id == quote.Key.Fixture)
+                if (quote is not null && _roster.Contains(quote.Feed)
+                    && frame.CanDeliver(quote)
                     && _book.Accept(quote))
                 {
                     _history.Record(quote);
@@ -83,7 +81,7 @@ public sealed class OddsEngine : IOddsEngine
     }
 
     private DemoSnapshot Snapshot(bool history) =>
-        new(_revision, _now, Window, _feeds, _policies, _markets,
+        new(_revision, _now, Window, _roster.Profiles, _policies, _markets,
             _history.Changes(_now, history), _history.Recent());
 
     /// <inheritdoc />
@@ -92,7 +90,7 @@ public sealed class OddsEngine : IOddsEngine
         ArgumentNullException.ThrowIfNull(policy);
         lock (_gate)
         {
-            if (!policy.Supports(_feeds))
+            if (!policy.Supports(_roster.Profiles))
             {
                 return null;
             }
@@ -100,9 +98,9 @@ public sealed class OddsEngine : IOddsEngine
             return [.. Window.Fixtures.Select(f =>
             {
                 var key = new MarketKey(f.Id, policy.Market);
-                return new Comparison(_now, f, _feeds,
-                    policy.Explain(f, _book, _feeds, _now),
-                    active.Explain(f, _book, _feeds, _now),
+                return new Comparison(_now, f, _roster.Profiles,
+                    policy.Explain(f, _book, _roster.Profiles, _now),
+                    active.Explain(f, _book, _roster.Profiles, _now),
                     _markets.First(m => m.Key == key));
             })];
         }
@@ -114,7 +112,7 @@ public sealed class OddsEngine : IOddsEngine
         ArgumentNullException.ThrowIfNull(policy);
         lock (_gate)
         {
-            if (!policy.Supports(_feeds))
+            if (!policy.Supports(_roster.Profiles))
             {
                 return null;
             }
@@ -130,12 +128,10 @@ public sealed class OddsEngine : IOddsEngine
         ArgumentNullException.ThrowIfNull(profile);
         lock (_gate)
         {
-            int index = profile.Id.Value - 1;
-            if (index < 0 || index >= _feeds.Length)
+            if (!_roster.TryConfigure(profile))
             {
                 return null;
             }
-            _feeds = _feeds.SetItem(index, profile);
             Reprice();
             return Snapshot(false);
         }
@@ -146,7 +142,7 @@ public sealed class OddsEngine : IOddsEngine
     {
         lock (_gate)
         {
-            _feeds = [.. _feeds.Select(feed => FeedProfile.Create(feed.Id))];
+            _roster.Reset();
             Reprice();
             return Snapshot(false);
         }
@@ -156,7 +152,7 @@ public sealed class OddsEngine : IOddsEngine
         ?? throw new InvalidOperationException("The schedule has not started.");
 
     private MarketState Evaluate(Fixture fixture, Recipe policy) =>
-        policy.Evaluate(fixture, _book, _feeds, _now);
+        policy.Evaluate(fixture, _book, _roster.Profiles, _now);
 
     private void Reprice()
     {
@@ -179,7 +175,7 @@ public sealed class OddsEngine : IOddsEngine
     private MarketBook _book = new();
     private MatchWindow? _window;
     private BoardHistory _history;
-    private ImmutableArray<FeedProfile> _feeds;
+    private readonly ProviderRoster _roster;
     private ImmutableArray<Recipe> _policies;
     private ImmutableArray<MarketState> _markets = [];
     private DateTimeOffset _now = DateTimeOffset.UnixEpoch;

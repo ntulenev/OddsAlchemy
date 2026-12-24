@@ -1,3 +1,5 @@
+using Models;
+
 namespace Transport;
 
 /// <summary>
@@ -27,4 +29,33 @@ public sealed record ConditionDto(
     int FromMinute,
     int ToMinute,
     int MinGoals,
-    string Score);
+    string Score)
+{
+    /// <summary>
+    /// Accepts only canonical score names and coherent match conditions.
+    /// </summary>
+    public MatchCondition? ToDomain()
+    {
+        if (!Enum.TryParse<ScoreFilter>(Score, out var score)
+            || score.ToString() != Score)
+        {
+            return null;
+        }
+        var condition = new MatchCondition(Live, League, FromMinute, ToMinute,
+            MinGoals, score);
+        return condition.IsValid ? condition : null;
+    }
+
+    /// <summary>
+    /// Restores the builder fields of a validated condition.
+    /// </summary>
+    /// <param name="condition">
+    /// Condition on the published step.
+    /// </param>
+    public static ConditionDto FromDomain(MatchCondition condition)
+    {
+        ArgumentNullException.ThrowIfNull(condition);
+        return new(condition.Live, condition.League, condition.FromMinute,
+            condition.ToMinute, condition.MinGoals, condition.Score.ToString());
+    }
+}
