@@ -144,17 +144,22 @@
   <dialog id="explanation" aria-labelledby="explanation-title">
     <div class="explain-head">
       <h2 id="explanation-title"><i data-icon="GitFork"></i>Odds explained</h2>
+      <button type="button" id="explain-help" aria-controls="guide" aria-expanded="false">
+        <img src="/witch.png" alt="">Luna’s guide
+      </button>
       <button class="icon" type="button" aria-label="Close explanation" id="explain-close"><i data-icon="X"></i></button>
     </div>
-    <div class="explain-toolbar">
-      <div class="segments" role="group" aria-label="Rules to explain">
-        <button type="button" data-version="draft">Draft</button>
-        <button type="button" data-version="active">Published</button>
+    <div class="explain-scroll">
+      <div class="explain-toolbar">
+        <div class="segments" role="group" aria-label="Rules to explain">
+          <button type="button" data-version="draft">Draft</button>
+          <button type="button" data-version="active">Published</button>
+        </div>
+        <span id="snapshot-time" role="status"></span>
+        <button type="button" id="explain-refresh">Refresh snapshot</button>
       </div>
-      <span id="snapshot-time" role="status"></span>
-      <button type="button" id="explain-refresh">Refresh snapshot</button>
+      <div id="explanation-body"></div>
     </div>
-    <div id="explanation-body"></div>
   </dialog>
   <button id="companion" type="button" aria-label="Open portal guide" aria-controls="guide"
           aria-expanded="false" aria-describedby="greeting" hidden>

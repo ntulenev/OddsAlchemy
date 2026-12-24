@@ -5,6 +5,11 @@ body:has(#explanation[open]) { overflow: hidden; }
   border-radius: 15px; box-shadow: 0 24px 96px #060619aa; overscroll-behavior: contain;
   font-size: 13px;
 }
+#explanation[open] { display: flex; flex-direction: column; overflow: hidden; }
+#explanation .explain-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 10px; }
+#explanation .explain-head { flex: none; }
+#explain-help { margin-left: auto; padding: 0 10px; height: 34px; font-size: 12px; color: var(--gold); }
+#explain-help img { width: 24px; height: 28px; object-fit: contain; }
 #explanation::backdrop { background: #080822b8; backdrop-filter: blur(4px); }
 .explain-head, .explain-toolbar, .explain-match, .explain-result, .outcome-choices {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
@@ -92,6 +97,10 @@ body:has(#explanation[open]) { overflow: hidden; }
   .explain-result.stopped { align-items: flex-start; flex-direction: column; }
 }
 @media (max-width: 540px) {
+  #explain-help { padding: 0 6px; gap: 4px; font-size: 11px; }
+  .explain-head { gap: 6px; padding: 10px 12px; }
+  .explain-head h2 { font-size: 15px; }
+  .explain-head h2 svg { display: none; }
   #explanation { width: 100vw; max-height: 100dvh; border-radius: 0; }
   #snapshot-time { order: 3; width: 100%; }
   #explain-refresh { padding: 0 7px; }

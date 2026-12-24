@@ -8,11 +8,15 @@ export function createGuide({ document, window, links }) {
   const topic = $('#guide-topic');
   const back = $('#guide-back');
   const next = $('#guide-next');
+  const dialog = $('#explanation');
+  const help = $('#explain-help');
+  const firstMatch = '#preview [data-explain]';
   const steps = [];
   let page;
   let index;
   let highlighted;
   let expanded;
+  let standalone = false;
 
   for (const link of links) {
     const route = link.hash.slice(2);
@@ -23,14 +27,35 @@ export function createGuide({ document, window, links }) {
       option.value = steps.length;
       option.textContent = name;
       group.append(option);
-      steps.push({ route, selector, text, position });
+      steps.push({ route, selector, text, position, inside: selector.startsWith('#explanation ') });
     });
     topic.append(group);
+  }
+  const intro = steps.findIndex(step => step.selector === firstMatch);
+  const firstDetail = steps.findIndex(step => step.inside);
+  const lastDetail = steps.findLastIndex(step => step.inside);
+
+  // A modal makes its siblings inert. Move the same guide into the dialog for this part.
+  function dock(inDialog) {
+    if (inDialog === dialog.contains(panel)) return;
+    if (inDialog) dialog.append(panel);
+    else companion.after(panel);
+    help.setAttribute('aria-expanded', String(inDialog));
+    document.documentElement.style.removeProperty('--guide-space');
   }
 
   function pointToControl() {
     if (panel.hidden || steps[index].route !== page) return;
-    const target = $(steps[index].selector);
+    const step = steps[index];
+    const trigger = $(firstMatch);
+    if (step.inside && !dialog.open && trigger && !trigger.disabled) trigger.click();
+    const waiting = step.inside && !dialog.open;
+    const inDialog = step.inside && dialog.open;
+    dock(inDialog);
+    const target = waiting ? $('#preview') : $(step.selector) ?? (index === intro ? $('#preview') : null);
+    $('#guide-text').textContent = waiting
+      ? 'I need a valid preview for this step. Check the draft settings or wait for prices to arrive.'
+      : target?.dataset.guideText ?? step.text;
     highlighted?.classList.remove('guide-target');
     if (expanded && !expanded.contains(target)) {
       expanded.open = false;
@@ -43,19 +68,26 @@ export function createGuide({ document, window, links }) {
     }
     highlighted = target;
     target?.classList.add('guide-target');
-    document.documentElement.style.setProperty('--guide-space', panel.offsetHeight + 44 + 'px');
-    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (!inDialog) document.documentElement.style.setProperty('--guide-space', panel.offsetHeight + 44 + 'px');
+    const tall = inDialog && target?.offsetHeight > $('.explain-scroll').clientHeight;
+    target?.scrollIntoView({ block: tall ? 'start' : 'nearest', inline: 'nearest' });
   }
 
   function show() {
     const step = steps[index];
+    if (!step.inside) {
+      standalone = false;
+      dock(false);
+      if (dialog.open) dialog.close();
+    }
     topic.value = index;
-    $('#guide-page').textContent = $('#page-title').textContent;
-    $('#guide-text').textContent = step.text;
-    $('#guide-progress').textContent = (step.position + 1) + ' of ' + topics[page].length;
-    back.disabled = index === 0;
-    next.textContent = index === steps.length - 1 ? 'Finish'
-      : steps[index + 1].route === page ? 'Next' : 'Next page';
+    $('#guide-page').textContent = step.inside ? 'Odds explained' : $('#page-title').textContent;
+    $('#guide-progress').textContent = standalone
+      ? (index - firstDetail + 1) + ' of ' + (lastDetail - firstDetail + 1)
+      : (step.position + 1) + ' of ' + topics[page].length;
+    back.disabled = index === 0 || (standalone && index === firstDetail);
+    next.textContent = index === steps.length - 1 || (standalone && index === lastDetail)
+      ? 'Finish' : steps[index + 1].route === page ? 'Next' : 'Next page';
     panel.scrollTop = 0;
     pointToControl();
   }
@@ -71,14 +103,18 @@ export function createGuide({ document, window, links }) {
 
   function close() {
     highlighted?.classList.remove('guide-target');
+    highlighted = null;
     if (expanded) expanded.open = false;
     expanded = null;
     panel.hidden = true;
+    dock(false);
+    standalone = false;
     document.documentElement.style.removeProperty('--guide-space');
     companion.hidden = false;
     companion.setAttribute('aria-expanded', 'false');
     companion.classList.add('quiet');
-    companion.focus({ preventScroll: true });
+    if (steps[index].inside) index = intro;
+    (dialog.open ? help : companion).focus({ preventScroll: true });
   }
 
   function move(to) {
@@ -88,33 +124,61 @@ export function createGuide({ document, window, links }) {
       return;
     }
     index = to;
-    if (steps[index].route === page) show();
-    else window.location.hash = '/' + steps[index].route;
+    if (steps[index].route === page) {
+      show();
+      if (!panel.contains(document.activeElement)) topic.focus({ preventScroll: true });
+    } else window.location.hash = '/' + steps[index].route;
   }
 
-  companion.onclick = () => {
+  function open() {
     companion.hidden = true;
     companion.setAttribute('aria-expanded', 'true');
     panel.hidden = false;
     show();
     topic.focus({ preventScroll: true });
+  }
+
+  companion.onclick = open;
+  help.onclick = () => {
+    if (!panel.hidden) {
+      close();
+      return;
+    }
+    standalone = true;
+    index = firstDetail;
+    open();
   };
+  dialog.addEventListener('toggle', () => {
+    if (panel.hidden || page !== 'builder') return;
+    if (dialog.open && !steps[index].inside) move(firstDetail);
+    else if (!dialog.open && steps[index].inside) {
+      if (standalone) close();
+      else move(intro);
+    }
+  });
   companion.onblur = companion.onpointerenter = () => companion.classList.remove('quiet');
   topic.onchange = () => move(+topic.value);
   back.onclick = () => move(index - 1);
-  next.onclick = () => move(index + 1);
+  next.onclick = () => standalone && index === lastDetail ? close() : move(index + 1);
   $('#guide-close').onclick = close;
   document.addEventListener('keydown', event => {
     if (event.key !== 'Escape') return;
-    if (!panel.hidden) close();
-    else if (companion.matches(':hover, :focus-visible')) companion.classList.add('quiet');
+    if (!panel.hidden) {
+      if (dialog.open) event.preventDefault();
+      close();
+    } else if (companion.matches(':hover, :focus-visible')) companion.classList.add('quiet');
   });
   window.addEventListener('resize', pointToControl);
-  // Switching rules or restoring profiles replaces those controls in place.
+
+  // A preview tick or a change to the selected outcome replaces the highlighted control.
   const redraw = new window.MutationObserver(() => {
-    if (highlighted && !highlighted.isConnected) pointToControl();
+    if (panel.hidden || (dialog.contains(panel) && !dialog.open)) return;
+    if ((highlighted && !highlighted.isConnected) || (highlighted === $('#preview') && $(firstMatch))) {
+      pointToControl();
+    }
   });
-  redraw.observe($('#editor'), { childList: true });
-  redraw.observe($('#profiles'), { childList: true });
+  for (const selector of ['#editor', '#profiles', '#preview', '#explanation-body']) {
+    redraw.observe($(selector), { childList: true });
+  }
   return { enter };
 }

@@ -97,7 +97,7 @@ function contents(data, version, selected) {
       </div><p>Expand a provider to check timing, quality and margin limits.</p>
     </section>
     <section><h3><span>02</span>Rule selection</h3>${path(trace, line, data.feeds, data.at, data.fixture)}</section>
-    <section><h3><span>03</span>${labels[selected]} calculation</h3>
+    <section class="price-calculation"><h3><span>03</span>${labels[selected]} calculation</h3>
       ${calculation(line, trace, data.feeds, selected, labels[selected])}
     </section>`;
 }
@@ -115,6 +115,16 @@ export function createExplanation($, fetch) {
     dialog.querySelectorAll('[data-version]').forEach(button =>
       button.setAttribute('aria-pressed', button.dataset.version === version));
     body.innerHTML = contents(data, version, outcome);
+    const line = data[version];
+    const label = outcomes(line.market)[outcome];
+    const result = line.prices[outcome];
+    const priceText = version === 'draft' ? 'draft' : 'published';
+    body.querySelector('.explain-result').dataset.guideText = result == null
+      ? `The ${priceText} market is suspended. ${line.reason} Check the highlighted rule and excluded suppliers above.`
+      : `The ${priceText} ${label} price is ${price(result)}. `
+        + (data[version + 'Trace'].fairPrices.length
+          ? 'The engine applied the target margin and rounded to two decimals, with a minimum price of 1.01.'
+          : 'The selected provider’s price passes through unchanged because no margin target was set.');
     body.querySelectorAll('details').forEach(d => { d.open = expanded.has(d.dataset.provider); });
   }
 
@@ -174,7 +184,7 @@ export function createExplanation($, fetch) {
       refresh.disabled = false;
       render();
       dialog.showModal();
-      dialog.scrollTop = 0;
+      dialog.querySelector('.explain-scroll').scrollTop = 0;
     }
   };
 }
