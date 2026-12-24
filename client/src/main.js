@@ -7,7 +7,7 @@ import { inputs, output } from './dashboard.js';
 import { profiles } from './forms.js';
 import { icon } from './ui.js';
 import { createBuilder } from './builder.js';
-import { createGuide } from './guide.js';
+import { claimFirstVisit, createGuide } from './guide.js';
 
 function createWorkspace({ document, window, fetch }) {
   const $ = query => document.querySelector(query);
@@ -97,6 +97,10 @@ function createWorkspace({ document, window, fetch }) {
     const response = await fetch('/api/board', { cache: 'no-store' });
     if (!response.ok) throw new Error('Unable to load prices.');
     const data = await response.json();
+    const welcome = !current && claimFirstVisit(window);
+    if (welcome && !window.location.hash) {
+      window.history.replaceState(window.history.state, '', links[0].hash);
+    }
     series.clear();
     current = undefined;
     frozen = null;
@@ -109,6 +113,7 @@ function createWorkspace({ document, window, fetch }) {
     page = undefined;
     update(data);
     navigate();
+    if (welcome) guide.open();
   }
 
   async function save(path, payload, success) {

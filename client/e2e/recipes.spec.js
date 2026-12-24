@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test('build, inspect, reorder and publish a multi-step recipe', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/builder');
+  await page.locator('#guide-close').click();
   const pipeline = page.getByRole('navigation', { name: 'Odds pipeline' });
   await expect(pipeline.getByRole('link')).toHaveText(['Data Providers Setup', 'Input Odds', 'Rule Builder', 'Synthetic Odds']);
   await expect(pipeline.locator('img')).toHaveCount(4);

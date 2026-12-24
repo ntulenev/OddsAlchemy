@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 
 test('Luna explains the current page and points to settings without publishing edits', async ({ page }) => {
   await page.goto('/#/providers');
+  await page.locator('#guide-close').click();
   const companion = page.getByRole('button', { name: 'Open portal guide' });
   await expect.poll(() => companion.locator('img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   await companion.hover();
@@ -35,7 +36,7 @@ test('Luna explains the current page and points to settings without publishing e
 test('each topic has a visible control and fits above the guide on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto('/#/providers');
-  await page.locator('#companion').click();
+  await expect(page.locator('#guide')).toBeVisible();
   const panel = page.locator('#guide');
   const count = await panel.locator('option').count();
   expect(count).toBeGreaterThan(20);
@@ -55,6 +56,7 @@ test('each topic has a visible control and fits above the guide on mobile', asyn
 
 test('Luna follows the captured outcome and keeps the selected draft intact', async ({ page }) => {
   await page.goto('/#/builder');
+  await page.locator('#guide-close').click();
   await page.getByLabel('Weighted blend').check();
   await page.getByLabel('Target margin (%)').fill('4');
   await page.locator('#companion').click();
@@ -73,6 +75,8 @@ test('Luna follows the captured outcome and keeps the selected draft intact', as
   await expect(dialog.locator('.supplier-checks.guide-target')).toBeVisible();
   await page.locator('#guide-next').click();
   await expect(dialog.locator('.rule-path')).toHaveClass(/guide-target/);
+  await page.locator('#guide-next').click();
+  await expect(dialog.locator('#guide-text')).toContainText('4% margin');
   await topic.selectOption({ label: 'Verify the final odds' });
   await dialog.getByRole('button', { name: /Draw/ }).click();
   const draw = await dialog.locator('.explain-result strong').textContent();
@@ -86,6 +90,7 @@ test('Luna follows the captured outcome and keeps the selected draft intact', as
 
 test('the in-dialog tour can finish or close without dismissing the snapshot', async ({ page }) => {
   await page.goto('/#/builder');
+  await page.locator('#guide-close').click();
   await page.locator('[data-explain]').first().click();
   const dialog = page.getByRole('dialog');
   await dialog.locator('#explain-help').click();

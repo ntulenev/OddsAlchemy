@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/builder');
+  await page.locator('#guide-close').click();
   await expect(page.locator('#preview article')).toHaveCount(3);
 });
 

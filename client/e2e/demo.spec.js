@@ -8,6 +8,7 @@ test.beforeEach(async ({ page, request }) => {
   await request.put('/api/rules', { data: { ...recipe, rules: [{ ...base, strategy: 'Priority',
     minQuality: 0, minSources: 1, maxAgeMs: 2500, sources: state.feeds.map(f => ({id: f.id, weight: 10})) }] } });
   await page.goto('/#/output');
+  await page.locator('#guide-close').click();
   await expect(page.locator('#reason')).toContainText('Atlas selected');
 });
 

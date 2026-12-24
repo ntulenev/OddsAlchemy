@@ -1,6 +1,20 @@
 import './guide.css';
 import { topics } from './topics.js';
 
+const seenKey = 'oddsAlchemy.luna.seen';
+
+// Claim the first visit only after the board has loaded successfully.
+export function claimFirstVisit(window) {
+  try {
+    if (window.localStorage.getItem(seenKey) !== null) return false;
+    window.localStorage.setItem(seenKey, '1');
+    return true;
+  } catch {
+    // When browser storage is blocked, the guide remains available on demand.
+    return false;
+  }
+}
+
 export function createGuide({ document, window, links }) {
   const $ = selector => document.querySelector(selector);
   const companion = $('#companion');
@@ -180,5 +194,5 @@ export function createGuide({ document, window, links }) {
   for (const selector of ['#editor', '#profiles', '#preview', '#explanation-body']) {
     redraw.observe($(selector), { childList: true });
   }
-  return { enter };
+  return { enter, open };
 }

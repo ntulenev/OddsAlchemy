@@ -1,7 +1,7 @@
 export const topics = {
   providers: [
     ['Provider profiles', '.profile:first-child',
-      'Each row simulates one odds provider. All providers follow the same 90-minute match and two upcoming matches. Set the timing and quality here, then compare their prices in Input Odds.'],
+      'Hi, I’m Luna. I’ll show you how provider prices become synthetic odds. Each row simulates a provider covering the same live match and two upcoming matches. Start with timing and quality here.'],
     ['Live interval', '.profile label:has([name="intervalMs"])',
       'How often this provider creates new odds during play, in milliseconds. A value of 750 means one update every 0.75 seconds. A goal triggers a fresh set of live prices immediately.'],
     ['Pre-match interval', '.profile label:has([name="preMatchIntervalSeconds"])',
