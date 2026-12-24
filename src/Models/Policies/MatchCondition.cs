@@ -35,7 +35,7 @@ public sealed record MatchCondition(
     public bool IsValid => Enum.IsDefined(Score)
         && FromMinute >= 0 && FromMinute < ToMinute
         && ToMinute <= Fixture.Duration.TotalMinutes
-        && MinGoals is >= 0 and <= MAX_GOALS
+        && MinGoals is >= 0 and <= Models.Score.MAX_TOTAL
         && (League is null || MatchSchedule.Leagues.Contains(League))
         && (Live || FromMinute == 0 && ToMinute == Fixture.Duration.TotalMinutes
             && MinGoals == 0 && Score == ScoreFilter.Any);
@@ -96,6 +96,4 @@ public sealed record MatchCondition(
             _ => null
         };
     }
-
-    private const int MAX_GOALS = 6;
 }

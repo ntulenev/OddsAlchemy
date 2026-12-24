@@ -103,7 +103,7 @@ public sealed class MatchSchedule
             < NO_GOALS => 0,
             < ONE_GOAL => 1,
             < TWO_GOALS => 2,
-            _ => 3
+            _ => Score.MAX_PER_TEAM
         };
     }
 

@@ -66,8 +66,7 @@ public sealed class Recipe
     /// Available providers.
     /// </param>
     public bool Supports(ImmutableArray<FeedProfile> feeds) =>
-        Rules[0].Sources.Select(s => s.Feed).ToHashSet()
-            .SetEquals(feeds.Select(f => f.Id));
+        Rules[0].HasRoster(feeds);
 
     /// <summary>
     /// Evaluates matching steps in order until one publishes or explicitly stops.
@@ -117,6 +116,11 @@ public sealed class Recipe
     {
         ArgumentNullException.ThrowIfNull(fixture);
         ArgumentNullException.ThrowIfNull(book);
+        if (!Supports(feeds))
+        {
+            throw new ArgumentException("Providers must match the recipe.",
+                nameof(feeds));
+        }
         var key = new MarketKey(fixture.Id, Market);
         for (int i = 0; i < Rules.Length; i++)
         {
@@ -132,7 +136,7 @@ public sealed class Recipe
                 ? new MarketState(key, [.. rule.Sources.Select(s =>
                     new SourceLine(s.Feed, book.Quotes(s.Feed, key), "Decided"))],
                     [], [], "Over 2.5 decided after the third goal.", i)
-                : book.Evaluate(key, rule, feeds, now, now < fixture.Kickoff) with
+                : book.PriceValidated(key, rule, feeds, now, now < fixture.Kickoff) with
                 {
                     RuleIndex = i
                 };
