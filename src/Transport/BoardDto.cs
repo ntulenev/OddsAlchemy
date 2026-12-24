@@ -7,6 +7,9 @@ namespace Transport;
 /// <summary>
 /// Shared HTTP and SignalR representation of the current demo.
 /// </summary>
+/// <param name="Version">
+/// Semantic version of the server producing this snapshot.
+/// </param>
 /// <param name="Revision">
 /// Monotonic session revision.
 /// </param>
@@ -44,6 +47,7 @@ namespace Transport;
 /// Latest input events.
 /// </param>
 public sealed record BoardDto(
+    string Version,
     long Revision,
     long At,
     ImmutableArray<FixtureDto> Fixtures,
@@ -63,10 +67,14 @@ public sealed record BoardDto(
     /// <param name="state">
     /// Consistent read of the current simulation.
     /// </param>
-    public static BoardDto FromDomain(DemoSnapshot state)
+    /// <param name="version">
+    /// Release reported by the host.
+    /// </param>
+    public static BoardDto FromDomain(DemoSnapshot state, string version)
     {
         ArgumentNullException.ThrowIfNull(state);
-        return new(state.Revision, state.Time.ToUnixTimeMilliseconds(),
+        ArgumentException.ThrowIfNullOrWhiteSpace(version);
+        return new(version, state.Revision, state.Time.ToUnixTimeMilliseconds(),
             [.. state.Window.Fixtures.Select(f => FixtureDto.FromDomain(f, state.Time))],
             state.Window.Previous is { } last
                 ? FixtureDto.FromDomain(last, state.Time) : null,

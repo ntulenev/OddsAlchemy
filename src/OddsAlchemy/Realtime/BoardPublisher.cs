@@ -2,6 +2,8 @@ using Abstractions.Application;
 
 using Microsoft.AspNetCore.SignalR;
 
+using OddsAlchemy.Hosting;
+
 using Transport;
 
 namespace OddsAlchemy.Realtime;
@@ -47,7 +49,7 @@ internal sealed class BoardPublisher : BackgroundService
         {
             try
             {
-                var response = BoardDto.FromDomain(_reader.Read(history: false));
+                var response = BoardResponse.Create(_reader.Read(history: false));
                 await _hub.Clients.All.SendAsync(BoardDto.EVENT, response,
                     stoppingToken);
             }

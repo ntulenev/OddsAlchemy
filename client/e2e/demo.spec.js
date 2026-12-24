@@ -12,6 +12,21 @@ test.beforeEach(async ({ page, request }) => {
   await expect(page.locator('#reason')).toContainText('Atlas selected');
 });
 
+test('the demo badge shows the running server release on every page', async ({ page, request }) => {
+  const { version } = await (await request.get('/api/board')).json();
+  expect(version).toMatch(/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/);
+  for (const width of [1440, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const route of ['providers', 'inputs', 'builder', 'output']) {
+      await page.locator('nav a[href="#/' + route + '"]').click();
+      await expect(page.locator('#' + route)).toBeVisible();
+      const badge = page.locator('#version');
+      await expect(badge).toHaveText('v' + version);
+      await expect(badge).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
 test('outages switch providers, suspend output and recover for all viewers', async ({ page, context }) => {
   const other = await context.newPage();
   await other.goto('/#/output');
