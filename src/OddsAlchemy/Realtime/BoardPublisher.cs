@@ -3,6 +3,7 @@ using Abstractions.Application;
 using Microsoft.AspNetCore.SignalR;
 
 using OddsAlchemy.Hosting;
+using OddsAlchemy.Workers;
 
 using Transport;
 
@@ -29,7 +30,7 @@ internal sealed class BoardPublisher : BackgroundService
     /// Diagnostics for interrupted broadcasts.
     /// </param>
     public BoardPublisher(IBoardReader reader, IHubContext<BoardHub> hub,
-        TimeProvider clock, ILogger<BoardPublisher> logger)
+        IDemoClock clock, ILogger<BoardPublisher> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(reader);
@@ -44,14 +45,14 @@ internal sealed class BoardPublisher : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_interval, _clock);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        await foreach (var _ in _clock.TicksAsync(_interval, stoppingToken)
+            .ConfigureAwait(false))
         {
             try
             {
                 var response = BoardResponse.Create(_reader.Read(history: false));
                 await _hub.Clients.All.SendAsync(BoardDto.EVENT, response,
-                    stoppingToken);
+                    stoppingToken).ConfigureAwait(false);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
             {
@@ -61,7 +62,7 @@ internal sealed class BoardPublisher : BackgroundService
     }
 
     private static readonly TimeSpan _interval = TimeSpan.FromMilliseconds(500);
-    private readonly TimeProvider _clock;
+    private readonly IDemoClock _clock;
     private readonly IBoardReader _reader;
     private readonly IHubContext<BoardHub> _hub;
     private readonly ILogger<BoardPublisher> _logger;

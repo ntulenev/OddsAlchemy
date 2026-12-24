@@ -19,7 +19,7 @@ internal sealed class SyntheticOddsGenerator : BackgroundService
     /// <param name="logger">
     /// Configured host diagnostics.
     /// </param>
-    public SyntheticOddsGenerator(IFrameProcessor engine, IFrameChannel stream,
+    public SyntheticOddsGenerator(IFrameProcessor engine, IFrameReader stream,
         ILogger<SyntheticOddsGenerator> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -42,6 +42,6 @@ internal sealed class SyntheticOddsGenerator : BackgroundService
     }
 
     private readonly IFrameProcessor _engine;
-    private readonly IFrameChannel _stream;
+    private readonly IFrameReader _stream;
     private readonly ILogger<SyntheticOddsGenerator> _logger;
 }

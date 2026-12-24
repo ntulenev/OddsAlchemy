@@ -18,6 +18,11 @@ public sealed class CompositionTests
         var providers = request.ServiceProvider.GetRequiredService<IProviderService>();
         var processor = first.Services.GetRequiredService<IFrameProcessor>();
 
+        var writer = first.Services.GetRequiredService<IFrameWriter>();
+        var reader = request.ServiceProvider.GetRequiredService<IFrameReader>();
+        Assert.Same(writer, reader);
+        Assert.NotSame(reader, second.Services.GetRequiredService<IFrameReader>());
+
         var atlas = processor.Feeds[0];
         Assert.NotNull(providers.Configure(atlas with { Paused = true }));
         Assert.True(processor.Feeds[0].Paused);
