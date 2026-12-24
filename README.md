@@ -1,6 +1,6 @@
-<img align="right" width="124" src="src/OddsAlchemy/wwwroot/witch.png" alt="Luna, the OddsAlchemy mascot, holding a potion">
-
 # OddsAlchemy
+
+<img align="right" width="124" src="src/OddsAlchemy/wwwroot/witch.png" alt="Luna, the OddsAlchemy mascot, holding a potion">
 
 OddsAlchemy is an **interactive demo of how to build a synthetic football odds feed**. It simulates several odds providers and lets you combine their prices into one feed. Change a rule in the browser, compare it with the published result, and inspect the arithmetic behind any price.
 
