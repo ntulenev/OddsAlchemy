@@ -1,0 +1,78 @@
+using System.Net;
+using System.Net.Http.Json;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.Options;
+
+using Transport;
+
+namespace OddsAlchemy.Tests;
+
+public sealed class DemoApiTests
+{
+    [Fact]
+    public async Task OutageSwitchesFeedsAndInvalidChangesDoNotMutateRulesAsync()
+    {
+        await using var host = new WebApplicationFactory<Program>();
+        using var client = host.CreateClient();
+        var state = await WaitForSimulationAsync(client);
+        Assert.Equal(3, state.Feeds.Length);
+        Assert.Contains(state.Markets,
+            m => m.Market == "Total25" && m.Prices.Length == 2);
+        var rule = state.Policies[0];
+        using var preview = await client.PostAsJsonAsync("/api/rules/preview",
+            rule with { Rules = [rule.Rules[0] with { MinQuality = 100 }] });
+        preview.EnsureSuccessStatusCode();
+        var proposed = await preview.Content.ReadFromJsonAsync<ComparisonDto[]>();
+        Assert.NotNull(proposed);
+        Assert.Equal(state.Fixtures.Length, proposed.Length);
+        Assert.All(proposed, line =>
+        {
+            Assert.Empty(line.Draft.Prices);
+            Assert.NotEmpty(line.Published);
+        });
+        using var bad = await client.PutAsJsonAsync("/api/rules",
+            rule with { Rules = [rule.Rules[0] with { Strategy = "1" }] });
+        Assert.Equal(HttpStatusCode.BadRequest, bad.StatusCode);
+        using var invalid = await client.PutAsJsonAsync("/api/feeds",
+            state.Feeds[0] with { Quality = -1 });
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var changed = await client.PutAsJsonAsync("/api/feeds",
+            state.Feeds[0] with { Paused = true });
+        changed.EnsureSuccessStatusCode();
+        var after = await changed.Content.ReadFromJsonAsync<BoardDto>();
+        Assert.NotNull(after);
+        Assert.Equal("Priority", after.Policies[0].Rules[0].Strategy);
+        Assert.Equal(2, Assert.Single(after.Markets[0].Selected));
+        Assert.Equal("Paused", after.Markets[0].Inputs[0].Exclusion);
+    }
+
+    [Fact]
+    public async Task ConfigurableFeedCountIsValidatedOnStartAsync()
+    {
+        await using var app = new WebApplicationFactory<Program>();
+        await using var small = app.WithWebHostBuilder(b =>
+            b.UseSetting("Simulation:FeedCount", "1"));
+        using var client = small.CreateClient();
+        Assert.Single((await WaitForSimulationAsync(client)).Feeds);
+        await using var invalid = app.WithWebHostBuilder(b =>
+            b.UseSetting("Simulation:FeedCount", "0"));
+        Assert.Throws<OptionsValidationException>(() => invalid.CreateClient());
+    }
+
+    private static async Task<BoardDto> WaitForSimulationAsync(HttpClient client)
+    {
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while (true)
+        {
+            var state = await client.GetFromJsonAsync<BoardDto>("/api/board",
+                limit.Token);
+            if (state is not null && state.Changes.Length > 100
+                && state.Markets[0].Selected.Length > 0)
+            {
+                return state;
+            }
+            await Task.Delay(50, limit.Token);
+        }
+    }
+}

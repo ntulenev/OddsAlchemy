@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="../Abstractions/Abstractions.csproj" />
+    <ProjectReference Include="../Models/Models.csproj" />
+    <ProjectReference Include="../Logic/Logic.csproj" />
+    <ProjectReference Include="../Transport/Transport.csproj" />
+  </ItemGroup>
+  <Target Name="InstallClient" BeforeTargets="BuildClient" Inputs="../../client/package-lock.json"
+          Outputs="../../client/node_modules/.package-lock.json">
+    <Exec WorkingDirectory="../../client" Command="npm ci --no-audit --no-fund" />
+  </Target>
+  <Target Name="BuildClient" BeforeTargets="PrepareForBuild">
+    <Exec WorkingDirectory="../../client" Command="npm run build" />
+    <ItemGroup>
+      <Content Remove="wwwroot/assets/**" />
+      <Content Include="wwwroot/assets/**" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

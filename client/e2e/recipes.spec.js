@@ -1,0 +1,36 @@
+import { test, expect } from '@playwright/test';
+
+test('build, inspect, reorder and publish a multi-step recipe', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Synthetic builder');
+  await expect(page.locator('#preview article')).toHaveCount(3);
+  await expect(page.locator('#preview .predictions small')).toHaveText(Array(9).fill(''));
+  await page.getByRole('button', { name: /Live \+ pre-match/ }).click();
+  await expect(page.locator('#steps button')).toHaveCount(3);
+  const preview = page.locator('#preview article');
+  await expect(preview.first()).toContainText('Rule 1');
+  await expect(preview.last()).toContainText('Rule 2');
+  await page.getByRole('button', { name: 'By quality' }).click();
+  await page.getByText('Source limits and outliers').click();
+  await page.getByLabel('Age override (ms)').first().fill('950');
+  await page.getByLabel('Max overround (%)').first().fill('0');
+  await page.getByLabel('Max deviation (pp)').fill('5');
+  await preview.first().getByRole('button', { name: 'Compare inputs' }).click();
+  await expect(preview.first().locator('.inspection')).toContainText(/Overround|Stale/);
+  await page.getByRole('button', { name: 'Duplicate rule' }).click();
+  await page.getByLabel('From minute').fill('70');
+  await page.getByRole('button', { name: 'Move rule up' }).click();
+  await expect(page.locator('#steps button').first()).toContainText('70–90');
+  await expect(preview.first()).toContainText('Rule 2');
+  await page.getByRole('button', { name: 'Apply rules' }).click();
+  await expect(page.locator('#rule')).toContainText('Rule 2');
+  await page.getByLabel('Select fixture').selectOption({ index: 1 });
+  await expect(page.locator('#match-phase')).toContainText('Pre-match');
+  await expect(page.locator('#rule')).toContainText('Rule 3');
+  await page.reload();
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  await expect(page.locator('#steps button')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Delete rule' }).click();
+  await page.getByRole('button', { name: 'Discard changes' }).click();
+  await expect(page.locator('#steps button')).toHaveCount(4);
+});

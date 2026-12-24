@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="100" viewBox="0 0 660 100" fill="none">
+  <defs>
+    <linearGradient id="gold">
+      <stop stop-color="#e4a2d6" stop-opacity="0"/>
+      <stop offset=".32" stop-color="#89e7dc" stop-opacity=".48"/>
+      <stop offset=".51" stop-color="#f8e898" stop-opacity=".76"/>
+      <stop offset=".69" stop-color="#ed9ecf" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#e4a2d6" stop-opacity="0"/>
+    </linearGradient>
+    <path id="star" d="M0-6 1.6-1.6 6 0 1.6 1.6 0 6-1.6 1.6-6 0-1.6-1.6Z"/>
+  </defs>
+  <g stroke="url(#gold)" stroke-width=".8">
+    <path d="M1 71Q161 79 334 22T659 75M5 38Q304-20 458 63T656 28M3 64H656"/>
+    <path d="M4 78Q208 50 322 44T656 83" stroke-dasharray="1 5"/>
+    <circle cx="330" cy="64" r="26"/>
+    <circle cx="330" cy="64" r="29" stroke-dasharray="1 4"/>
+    <path d="m330 42 19 33h-38Zm0 44-19-33h38Z"/>
+  </g>
+  <g fill="#f8e898">
+    <use href="#star" x="330" y="64"/>
+    <use href="#star" transform="translate(217,51) scale(.8)"/>
+    <use href="#star" transform="translate(411,43) scale(.75)"/>
+    <use href="#star" transform="translate(276,21) scale(.5)"/>
+    <circle cx="365" cy="13" r="1.5"/><circle cx="142" cy="64" r="1.5"/>
+    <circle cx="504" cy="64" r="2"/><circle cx="261" cy="64" r="2"/>
+  </g>
+</svg>

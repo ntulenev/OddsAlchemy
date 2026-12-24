@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src/Abstractions/Abstractions.csproj" />
+  <Project Path="src/BuildRules/BuildRules.csproj" />
+  <Project Path="src/Logic/Logic.csproj" />
+  <Project Path="src/Models/Models.csproj" />
+  <Project Path="src/OddsAlchemy.Tests/OddsAlchemy.Tests.csproj" />
+  <Project Path="src/OddsAlchemy/OddsAlchemy.csproj" />
+  <Project Path="src/Transport/Transport.csproj" />
+</Solution>

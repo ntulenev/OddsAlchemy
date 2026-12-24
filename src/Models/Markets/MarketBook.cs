@@ -1,0 +1,115 @@
+using System.Collections.Immutable;
+
+namespace Models;
+
+/// <summary>
+/// Keeps the latest acceptable sequence for each provider, market and outcome.
+/// </summary>
+public sealed class MarketBook
+{
+    /// <summary>
+    /// Accepts a single outcome without replacing newer or unrelated prices.
+    /// </summary>
+    /// <param name="quote">
+    /// Normalized event arriving from a feed.
+    /// </param>
+    public bool Accept(Quote quote)
+    {
+        ArgumentNullException.ThrowIfNull(quote);
+        var key = (quote.Feed, quote.Key, quote.Outcome);
+        if (quote.Outcome < 0 || quote.Outcome >= quote.Key.Size
+            || quote.SourceTime > quote.ReceivedAt
+            || _latest.TryGetValue(key, out var previous)
+            && (quote.Sequence <= previous.Sequence
+                || quote.SourceTime < previous.SourceTime))
+        {
+            return false;
+        }
+        _latest[key] = quote;
+        return true;
+    }
+
+    /// <summary>
+    /// Prices a complete market, keeping ineligible inputs visible for diagnosis.
+    /// </summary>
+    /// <param name="key">
+    /// Fixture and market to evaluate.
+    /// </param>
+    /// <param name="policy">
+    /// Pricing preferences for this market.
+    /// </param>
+    /// <param name="feeds">
+    /// Currently configured providers.
+    /// </param>
+    /// <param name="now">
+    /// Evaluation time including ticks without input.
+    /// </param>
+    public MarketState Evaluate(MarketKey key, Policy policy,
+        ImmutableArray<FeedProfile> feeds, DateTimeOffset now)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        var inputs = policy.Sources.Select(source =>
+        {
+            var profile = feeds.First(f => f.Id == source.Feed);
+            var quotes = Enumerable.Range(0, key.Size)
+                .Select(i => _latest.GetValueOrDefault((source.Feed, key, i)))
+                .OfType<Quote>().ToImmutableArray();
+            string? exclusion = Exclude(profile, source, quotes, key, policy, now);
+            return new SourceLine(profile.Id, quotes, exclusion);
+        }).ToImmutableArray();
+        var filtered = Consensus.Filter(inputs, policy.MaxDeviation);
+        return Pricing.Calculate(key, policy, filtered);
+    }
+
+    private static string? Exclude(FeedProfile feed, SourceWeight source,
+        ImmutableArray<Quote> quotes, MarketKey key, Policy policy, DateTimeOffset now)
+    {
+        if (feed.Paused)
+        {
+            return "Paused";
+        }
+        if (source.Weight == 0)
+        {
+            return "Excluded";
+        }
+        if (feed.Quality < policy.MinQuality)
+        {
+            return "Low quality";
+        }
+        if (quotes.Length != key.Size)
+        {
+            return "Incomplete";
+        }
+        if (quotes.Any(q => q.Suspended))
+        {
+            return "Suspended";
+        }
+        var maxAge = TimeSpan.FromMilliseconds(source.MaxAgeMs ?? policy.MaxAgeMs);
+        if (quotes.Any(q => now - q.SourceTime > maxAge))
+        {
+            return "Stale";
+        }
+        var latency = TimeSpan.FromMilliseconds(policy.MaxLatencyMs);
+        if (quotes.Any(q => q.ReceivedAt - q.SourceTime > latency))
+        {
+            return "Delayed";
+        }
+        if (quotes.Any(q => q.Odds <= 1 || q.Odds > MAX_ODDS)
+            || quotes.Sum(q => 1 / q.Odds) is < MIN_BOOK or > MAX_BOOK)
+        {
+            return "Outlier";
+        }
+        if (source.MaxOverround is { } limit
+            && (quotes.Sum(q => 1 / q.Odds) - 1) * PERCENT > limit)
+        {
+            return "Overround";
+        }
+        return null;
+    }
+
+    private const decimal PERCENT = 100;
+    private const decimal MAX_ODDS = 100;
+    private const decimal MIN_BOOK = 0.8m;
+    private const decimal MAX_BOOK = 1.3m;
+    private readonly Dictionary<(FeedId, MarketKey, int), Quote> _latest = [];
+}
