@@ -68,22 +68,17 @@ public sealed record RuleDto(
         {
             return null;
         }
-        MatchCondition? condition = null;
-        if (When is not null)
+        var condition = When?.ToDomain();
+        if (When is not null && condition is null)
         {
-            if (!Enum.TryParse<ScoreFilter>(When.Score, out var score)
-                || score.ToString() != When.Score)
-            {
-                return null;
-            }
-            condition = new(When.Live, When.League, When.FromMinute,
-                When.ToMinute, When.MinGoals, score);
+            return null;
         }
-        return new(market, method, MaxAgeMs, MinQuality,
+        var rule = new PricingRule(market, method, MaxAgeMs, MinQuality,
             [.. Sources.Select(s => new SourceWeight(new(s.Id), s.Weight,
                 s.MaxAgeMs, s.MaxOverround))],
             MinSources, MaxLatencyMs, MarginPercent, condition, ContinueOnFailure,
             MaxDeviation, PreMatchMaxAgeMs);
+        return rule.IsValid ? rule : null;
     }
 
     /// <summary>
@@ -99,8 +94,8 @@ public sealed record RuleDto(
             [.. policy.Sources.Select(s => new WeightDto(s.Feed.Value, s.Weight,
                 s.MaxAgeMs, s.MaxOverround))],
             policy.MinSources, policy.MaxLatencyMs, policy.MarginPercent,
-            policy.When is { } w ? new(w.Live, w.League, w.FromMinute, w.ToMinute,
-                w.MinGoals, w.Score.ToString()) : null, policy.ContinueOnFailure,
+            policy.When is { } when ? ConditionDto.FromDomain(when) : null,
+            policy.ContinueOnFailure,
             policy.MaxDeviation, policy.PreMatchMaxAgeMs);
     }
 }

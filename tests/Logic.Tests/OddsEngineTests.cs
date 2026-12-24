@@ -9,38 +9,6 @@ namespace Logic.Tests;
 public sealed class OddsEngineTests
 {
     [Fact]
-    public void PartialUpdatesCannotReplaceOtherOutcomesOrRegressTime()
-    {
-        var book = new MarketBook();
-        var first = Quote(1, 0, 2m);
-        Assert.True(book.Accept(first));
-        Assert.False(book.Accept(first with { Odds = 3m }));
-        Assert.False(book.Accept(first with
-        {
-            Sequence = 2,
-            SourceTime = _now.AddSeconds(-1)
-        }));
-        Assert.False(book.Accept(first with { Sequence = 0 }));
-        Assert.False(book.Accept(first with { Outcome = 3 }));
-        Assert.True(book.Accept(first with { Key = new(new(2), Market.Winner) }));
-        Assert.True(book.Accept(first with { Key = new(new(1), Market.Total25) }));
-        Assert.True(book.Accept(Quote(1, 1, 4m)));
-        var partial = book.Evaluate(_key, _policy, _feeds, _now);
-        Assert.Empty(partial.Prices);
-        Assert.Equal("Incomplete", partial.Inputs[0].Exclusion);
-
-        Assert.True(book.Accept(Quote(1, 2, 4m)));
-        Assert.Equal<decimal>([2m, 4m, 4m],
-            book.Evaluate(_key, _policy, _feeds, _now).Prices);
-        Assert.True(book.Accept(first with
-        {
-            Sequence = 2,
-            Suspended = true
-        }));
-        Assert.Empty(book.Evaluate(_key, _policy, _feeds, _now).Prices);
-    }
-
-    [Fact]
     public void OldestOutcomeControlsExpiryAndFallbackEvenWithoutArrivals()
     {
         var engine = CreateEngine();

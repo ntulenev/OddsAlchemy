@@ -64,7 +64,8 @@ public sealed class MatchSchedule
     }
 
     private MatchWindow Snapshot() =>
-        new([.. _upcoming.Take(VISIBLE)], _previous, _nextAppend, _until);
+        new([.. _upcoming.Take(MatchWindow.VISIBLE_COUNT)], _previous,
+            _nextAppend, _until);
 
     private void AppendUntil(DateTimeOffset horizon)
     {
@@ -107,7 +108,6 @@ public sealed class MatchSchedule
         };
     }
 
-    private const int VISIBLE = 3;
     private const double BALANCED_CHANCE = .36;
     private const double STRENGTH = .55;
     private const double NO_GOALS = .26;

@@ -5,11 +5,14 @@
     <ProjectReference Include="../Logic/Logic.csproj" />
     <ProjectReference Include="../Transport/Transport.csproj" />
   </ItemGroup>
-  <Target Name="InstallClient" BeforeTargets="BuildClient" Inputs="../../client/package-lock.json"
+  <Target Name="InstallClient" BeforeTargets="BuildClient"
+          Condition="'$(DesignTimeBuild)' != 'true'"
+          Inputs="../../client/package-lock.json"
           Outputs="../../client/node_modules/.package-lock.json">
     <Exec WorkingDirectory="../../client" Command="npm ci --no-audit --no-fund" />
   </Target>
-  <Target Name="BuildClient" BeforeTargets="PrepareForBuild">
+  <Target Name="BuildClient" BeforeTargets="PrepareForBuild"
+          Condition="'$(DesignTimeBuild)' != 'true'">
     <Exec WorkingDirectory="../../client" Command="npm run build" />
     <ItemGroup>
       <Content Remove="wwwroot/assets/**" />

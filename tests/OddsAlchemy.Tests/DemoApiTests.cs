@@ -93,6 +93,37 @@ public sealed class DemoApiTests
     }
 
     [Fact]
+    public async Task InvalidConditionsCannotChangeThePublishedRuleAsync()
+    {
+        await using var app = new WebApplicationFactory<Program>();
+        using var client = app.CreateClient();
+        var board = await WaitForSimulationAsync(client);
+        var recipe = board.Policies[0];
+        var fallback = Assert.Single(recipe.Rules);
+        var step = fallback with
+        {
+            When = new(true, null, 0, 90, 0, "HomeLeads"),
+            Strategy = "Freshest"
+        };
+        var proposed = recipe with { Rules = [step, fallback] };
+        using var applied = await client.PutAsJsonAsync("/api/rules", proposed);
+        applied.EnsureSuccessStatusCode();
+
+        var invalid = step with { When = new(false, null, 0, 90, 1, "Tied") };
+        var rejected = recipe with { Rules = [invalid, fallback] };
+        using var preview = await client.PostAsJsonAsync("/api/rules/preview", rejected);
+        using var update = await client.PutAsJsonAsync("/api/rules", rejected);
+
+        Assert.Equal(HttpStatusCode.BadRequest, preview.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, update.StatusCode);
+        var saved = (await WaitForSimulationAsync(client)).Policies[0].Rules;
+        Assert.Equal(2, saved.Length);
+        Assert.Equal(step.When, saved[0].When);
+        Assert.Equal(step.Strategy, saved[0].Strategy);
+        Assert.Null(saved[1].When);
+    }
+
+    [Fact]
     public async Task ConfigurableFeedCountIsValidatedOnStartAsync()
     {
         await using var app = new WebApplicationFactory<Program>();
