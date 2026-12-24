@@ -62,7 +62,7 @@ public sealed record Recipe(
                     new SourceLine(s.Feed, [], "Decided"))], [], [],
                     "Over 2.5 decided after the third goal.", i);
             }
-            var line = book.Evaluate(key, rule, feeds, now);
+            var line = book.Evaluate(key, rule, feeds, now, now < fixture.Kickoff);
             if (!line.Prices.IsEmpty || !rule.ContinueOnFailure)
             {
                 return line with { RuleIndex = i };

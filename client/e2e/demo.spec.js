@@ -28,7 +28,7 @@ test('outages switch providers, suspend output and recover for all viewers', asy
   await page.getByRole('button', { name: 'Pause Cascade' }).click();
   await expect(other.locator('#reason')).toContainText('Suspended');
   await expect(page.locator('#prices strong')).toHaveText(['—', '—', '—']);
-  await page.getByRole('link', { name: 'Simulator' }).click();
+  await page.getByRole('link', { name: 'Data Providers Setup' }).click();
   await page.getByRole('button', { name: 'Reset profiles' }).click();
   await expect(other.locator('#reason')).toContainText('Atlas selected');
 });
@@ -46,7 +46,7 @@ test('draft rules preview suspensions, validate weights and apply without restar
   await expect(page.locator('#preview')).toContainText('Beacon');
   await page.getByRole('button', { name: 'Apply rules' }).click();
   await expect(page.locator('#reason')).toContainText('Beacon selected');
-  await page.getByRole('link', { name: 'Rule builder' }).click();
+  await page.getByRole('link', { name: 'Rule Builder' }).click();
   await page.getByLabel('Priority').check();
   await page.getByLabel('Atlas weight').fill('60');
   await page.getByLabel('Cascade weight').fill('10');
@@ -56,18 +56,18 @@ test('draft rules preview suspensions, validate weights and apply without restar
 });
 
 test('late inputs become stale, reset recovers, and filters follow the selected fixture', async ({ page }) => {
-  await page.getByRole('link', { name: 'Simulator' }).click();
+  await page.getByRole('link', { name: 'Data Providers Setup' }).click();
   const atlas = page.locator('form.profile').first();
   await atlas.getByLabel('Latency').fill('4000');
   await atlas.getByRole('button', { name: 'Apply' }).click();
   await expect(page.locator('#message')).toContainText('updated');
-  await page.getByRole('link', { name: 'Synthetic output' }).click();
+  await page.getByRole('link', { name: 'Synthetic Odds' }).click();
   await expect(page.locator('#rank')).toContainText('Stale', { timeout: 8000 });
   await expect(page.locator('#reason')).toContainText('Beacon selected');
-  await page.getByRole('link', { name: 'Simulator' }).click();
+  await page.getByRole('link', { name: 'Data Providers Setup' }).click();
   await page.getByRole('button', { name: 'Reset profiles' }).click();
   await expect(atlas.getByLabel('Latency')).toHaveValue('85');
-  await page.getByRole('link', { name: 'Synthetic output' }).click();
+  await page.getByRole('link', { name: 'Synthetic Odds' }).click();
   await page.getByLabel('Search fixtures').fill('Milano');
   await expect(page.locator('#overview tbody tr')).toHaveCount(1);
   await page.locator('#overview .match').click();
@@ -79,9 +79,39 @@ test('late inputs become stale, reset recovers, and filters follow the selected 
   await expect(page.locator('#comparison tbody tr')).toHaveCount(4);
 });
 
+test('provider intervals follow the match phase across viewers and reset', async ({ page, context }) => {
+  await page.getByRole('link', { name: 'Data Providers Setup' }).click();
+  const atlas = page.getByRole('form', { name: 'Atlas settings' });
+  const interval = atlas.getByLabel('Pre-match interval (s)');
+  await expect(interval).toHaveValue('30');
+  await expect(atlas.getByLabel('Live interval (ms)')).toHaveValue('750');
+  const other = await context.newPage();
+  await other.goto('/#/simulator');
+  await expect(other.locator('#page-title')).toHaveText('Data Providers Setup');
+  const second = other.getByRole('form', { name: 'Atlas settings' });
+  await second.getByLabel('Quality').fill('96');
+  await interval.fill('0');
+  await atlas.getByRole('button', { name: 'Apply' }).click();
+  await expect(interval).toBeFocused();
+  await interval.fill('45');
+  await atlas.getByRole('button', { name: 'Apply' }).click();
+  await expect(second.getByLabel('Pre-match interval')).toHaveValue('45');
+  await expect(second.getByLabel('Quality')).toHaveValue('96');
+  await page.getByRole('link', { name: 'Input Odds', exact: true }).click();
+  const first = page.locator('#comparison tbody tr').first();
+  await expect(first).toContainText('750 ms');
+  await page.getByLabel('Input fixture').selectOption({ index: 1 });
+  await expect(first).toContainText('45 s');
+  await expect(page.locator('#comparison tbody tr').nth(1)).toContainText('30 s');
+  await page.getByRole('link', { name: 'Synthetic Odds' }).click();
+  await expect(page.locator('#age')).toContainText('/ 47.5 s');
+  await other.getByRole('button', { name: 'Reset profiles' }).click();
+  await expect(page.locator('#age')).toContainText('/ 32.5 s');
+});
+
 test('mobile workspace fits the viewport and all routes remain usable', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
-  for (const name of ['Synthetic output', 'Input odds providers', 'Rule builder', 'Simulator']) {
+  for (const name of ['Synthetic Odds', 'Input Odds', 'Rule Builder', 'Data Providers Setup']) {
     await page.getByRole('link', { name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);

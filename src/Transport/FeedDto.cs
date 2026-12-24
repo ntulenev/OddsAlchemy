@@ -1,3 +1,5 @@
+using Models;
+
 namespace Transport;
 
 /// <summary>
@@ -13,7 +15,7 @@ namespace Transport;
 /// Base latency in milliseconds.
 /// </param>
 /// <param name="IntervalMs">
-/// Time between publications in milliseconds.
+/// Milliseconds between live updates.
 /// </param>
 /// <param name="Quality">
 /// Source quality score.
@@ -24,6 +26,9 @@ namespace Transport;
 /// <param name="Paused">
 /// Simulate a source outage.
 /// </param>
+/// <param name="PreMatchIntervalSeconds">
+/// Seconds between updates for upcoming matches.
+/// </param>
 public sealed record FeedDto(
     int Id,
     string Name,
@@ -31,4 +36,5 @@ public sealed record FeedDto(
     int IntervalMs,
     int Quality,
     bool Partial,
-    bool Paused);
+    bool Paused,
+    int PreMatchIntervalSeconds = FeedProfile.DEFAULT_PRE_MATCH_SECONDS);

@@ -4,6 +4,7 @@ import { condition, preset, title, validation } from './recipes.js';
 import { createPreview } from './preview.js';
 
 const limit = 12;
+const maxAgeMs = 3600000;
 const number = (label, key, value, min, max, extra = '') =>
   `<label>${label}<input type="number" data-key="${key}" value="${value ?? ''}" min="${min}" max="${max}" ${extra || 'required'}></label>`;
 const option = (value, label, active) => `<option value="${value}" ${value === active ? 'selected' : ''}>${label}</option>`;
@@ -80,7 +81,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
           <p>Blank limits inherit the rule age and use the standard overround check.</p>
           ${rule.sources.map((source, j) => `<div class="criteria" data-limit="${j}">
             <strong>${data.feeds.find(f => f.id === source.id).name}</strong>
-            ${number('Age override (ms)', 'maxAgeMs', source.maxAgeMs, 250, 30000, 'placeholder="Inherit"')}
+            ${number('Age override (ms)', 'maxAgeMs', source.maxAgeMs, 250, maxAgeMs, 'placeholder="Inherit"')}
             ${number('Max overround (%)', 'maxOverround', source.maxOverround, 0, 30, 'step="0.1" placeholder="Auto"')}
           </div>`).join('')}
           <div class="criteria">
@@ -90,7 +91,8 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
         </details>
         <h3>Eligibility and pricing</h3>
         <div class="criteria">
-          ${number('Maximum age (ms)', 'maxAgeMs', rule.maxAgeMs, 250, 30000)}
+          ${rule.when?.live === false ? '' : number('Live max age (ms)', 'maxAgeMs', rule.maxAgeMs, 250, 30000)}
+          ${rule.when?.live ? '' : number('Pre-match max age (ms)', 'preMatchMaxAgeMs', rule.preMatchMaxAgeMs, 250, maxAgeMs, 'placeholder="Auto"')}
           ${number('Max latency (ms)', 'maxLatencyMs', rule.maxLatencyMs, 0, 11000)}
           ${number('Minimum quality', 'minQuality', rule.minQuality, 0, 100)}
           ${number('Required feeds', 'minSources', rule.minSources, 1, data.feeds.length)}
@@ -98,6 +100,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
           <label>On insufficient feeds<select data-key="continueOnFailure" ${conditional ? '' : 'disabled'}>
             ${option(false, 'Suspend', rule.continueOnFailure)}${option(true, 'Try next rule', rule.continueOnFailure)}</select></label>
         </div>
+        ${rule.when?.live ? '' : '<p class="age-hint">Auto allows one full pre-match update cycle plus 2.5 seconds for delivery.</p>'}
       </div>`;
     refresh();
   }

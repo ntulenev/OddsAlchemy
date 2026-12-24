@@ -12,7 +12,7 @@ namespace Models;
 /// Selection or aggregation algorithm.
 /// </param>
 /// <param name="MaxAgeMs">
-/// Maximum age of the oldest required outcome.
+/// Maximum live age of the oldest required outcome.
 /// </param>
 /// <param name="MinQuality">
 /// Minimum acceptable provider quality.
@@ -38,6 +38,9 @@ namespace Models;
 /// <param name="MaxDeviation">
 /// Optional distance from the median in probability percentage points.
 /// </param>
+/// <param name="PreMatchMaxAgeMs">
+/// Pre-match age limit, or null to allow one full update cycle plus delivery time.
+/// </param>
 public sealed record Policy(
     Market Market,
     Strategy Strategy,
@@ -49,7 +52,8 @@ public sealed record Policy(
     decimal? MarginPercent = null,
     MatchCondition? When = null,
     bool ContinueOnFailure = false,
-    decimal? MaxDeviation = null)
+    decimal? MaxDeviation = null,
+    int? PreMatchMaxAgeMs = null)
 {
     /// <summary>
     /// Checks eligibility settings, complete priority order and weight limits.
@@ -59,7 +63,8 @@ public sealed record Policy(
     /// </param>
     public bool IsValid(ImmutableArray<FeedProfile> feeds) =>
         Enum.IsDefined(Market) && Enum.IsDefined(Strategy)
-        && MaxAgeMs is >= MIN_AGE and <= MAX_AGE
+        && MaxAgeMs is >= MIN_AGE and <= MAX_LIVE_AGE
+        && PreMatchMaxAgeMs is null or >= MIN_AGE and <= MAX_AGE
         && MinQuality is >= 0 and <= FeedProfile.MAX_QUALITY
         && !Sources.IsDefault && Sources.Length == feeds.Length
         && Sources.All(s => s is
@@ -74,6 +79,24 @@ public sealed record Policy(
         && MarginPercent is null or >= 0 and <= MAX_MARGIN
         && (When is null || When.IsValid)
         && Sources.Select(s => s.Feed).ToHashSet().SetEquals(feeds.Select(f => f.Id));
+
+    /// <summary>
+    /// Allows time to publish every required outcome before the next kickoff.
+    /// </summary>
+    /// <param name="feed">
+    /// Provider with its pre-match publication interval and delivery mode.
+    /// </param>
+    /// <param name="key">
+    /// Market that determines the length of a single-outcome rotation.
+    /// </param>
+    public int PreMatchAgeLimit(FeedProfile feed, MarketKey key)
+    {
+        ArgumentNullException.ThrowIfNull(feed);
+        int updates = feed.Partial ? key.Size : 1;
+        int seconds = feed.PreMatchIntervalSeconds * updates;
+        int cycleMs = seconds * (int)TimeSpan.MillisecondsPerSecond;
+        return PreMatchMaxAgeMs ?? cycleMs + DELIVERY_GRACE_MS;
+    }
 
     /// <summary>
     /// Starts match winners on priority and goal totals on a probability blend.
@@ -102,7 +125,9 @@ public sealed record Policy(
     private const decimal MAX_MARGIN = 20;
     private const int MAX_LATENCY = 11000;
     private const int MIN_AGE = 250;
-    private const int MAX_AGE = 30000;
+    private const int MAX_LIVE_AGE = 30000;
+    private const int MAX_AGE = (int)TimeSpan.MillisecondsPerHour;
+    private const int DELIVERY_GRACE_MS = 2500;
     private const int MAX_WEIGHT = 100;
     private const int WINNER_AGE = 2500;
     private const int TOTAL_AGE = 5000;

@@ -3,11 +3,11 @@ import { test, expect } from '@playwright/test';
 test('build, inspect, reorder and publish a multi-step recipe', async ({ page }) => {
   await page.goto('/');
   const pipeline = page.getByRole('navigation', { name: 'Odds pipeline' });
-  await expect(pipeline.getByRole('link')).toHaveText(['Input odds providers', 'Rule builder', 'Synthetic output']);
-  await expect(pipeline.locator('img')).toHaveCount(3);
+  await expect(pipeline.getByRole('link')).toHaveText(['Data Providers Setup', 'Input Odds', 'Rule Builder', 'Synthetic Odds']);
+  await expect(pipeline.locator('img')).toHaveCount(4);
   await expect.poll(() => pipeline.locator('img').evaluateAll(images =>
     images.every(image => image.complete && image.naturalWidth > 0))).toBe(true);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rule builder');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Rule Builder');
   await expect(page.locator('#preview article')).toHaveCount(3);
   await expect(page.locator('#preview .predictions small')).toHaveText(Array(9).fill(''));
   await page.getByRole('button', { name: /Live \+ pre-match/ }).click();

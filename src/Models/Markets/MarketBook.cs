@@ -44,8 +44,11 @@ public sealed class MarketBook
     /// <param name="now">
     /// Evaluation time including ticks without input.
     /// </param>
+    /// <param name="preMatch">
+    /// Whether this fixture is still waiting for kickoff.
+    /// </param>
     public MarketState Evaluate(MarketKey key, Policy policy,
-        ImmutableArray<FeedProfile> feeds, DateTimeOffset now)
+        ImmutableArray<FeedProfile> feeds, DateTimeOffset now, bool preMatch = false)
     {
         ArgumentNullException.ThrowIfNull(policy);
         var inputs = policy.Sources.Select(source =>
@@ -54,15 +57,18 @@ public sealed class MarketBook
             var quotes = Enumerable.Range(0, key.Size)
                 .Select(i => _latest.GetValueOrDefault((source.Feed, key, i)))
                 .OfType<Quote>().ToImmutableArray();
-            string? exclusion = Exclude(profile, source, quotes, key, policy, now);
-            return new SourceLine(profile.Id, quotes, exclusion);
+            int limit = source.MaxAgeMs ?? (preMatch
+                ? policy.PreMatchAgeLimit(profile, key) : policy.MaxAgeMs);
+            string? exclusion = Exclude(profile, source, quotes, key, policy, now, limit);
+            return new SourceLine(profile.Id, quotes, exclusion, limit);
         }).ToImmutableArray();
         var filtered = Consensus.Filter(inputs, policy.MaxDeviation);
         return Pricing.Calculate(key, policy, filtered);
     }
 
     private static string? Exclude(FeedProfile feed, SourceWeight source,
-        ImmutableArray<Quote> quotes, MarketKey key, Policy policy, DateTimeOffset now)
+        ImmutableArray<Quote> quotes, MarketKey key, Policy policy, DateTimeOffset now,
+        int maxAgeMs)
     {
         if (feed.Paused)
         {
@@ -84,7 +90,7 @@ public sealed class MarketBook
         {
             return "Suspended";
         }
-        var maxAge = TimeSpan.FromMilliseconds(source.MaxAgeMs ?? policy.MaxAgeMs);
+        var maxAge = TimeSpan.FromMilliseconds(maxAgeMs);
         if (quotes.Any(q => now - q.SourceTime > maxAge))
         {
             return "Stale";

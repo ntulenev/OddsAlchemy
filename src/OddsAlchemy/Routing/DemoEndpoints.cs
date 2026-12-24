@@ -56,7 +56,8 @@ internal static class DemoEndpoints
     private static IResult ConfigureFeed(FeedDto source, IDemo demo)
     {
         if (!demo.TryConfigure(new(new(source.Id), source.Name, source.LatencyMs,
-            source.IntervalMs, source.Quality, source.Partial, source.Paused)))
+            source.IntervalMs, source.Quality, source.Partial, source.Paused,
+            source.PreMatchIntervalSeconds)))
         {
             return Results.Problem("Unknown feed or unsupported simulation settings.",
                 statusCode: StatusCodes.Status400BadRequest);
