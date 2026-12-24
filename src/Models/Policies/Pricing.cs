@@ -19,7 +19,7 @@ internal static class Pricing
     /// <param name="inputs">
     /// Ordered providers with eligibility already evaluated.
     /// </param>
-    internal static MarketState Calculate(MarketKey key, Policy policy,
+    internal static MarketState Calculate(MarketKey key, PricingRule policy,
         ImmutableArray<SourceLine> inputs)
     {
         var eligible = inputs.Where(line => line.Exclusion is null).ToArray();
@@ -52,7 +52,7 @@ internal static class Pricing
     }
 
     private static ImmutableArray<decimal> Blend(MarketKey key,
-        IEnumerable<SourceLine> eligible, Policy policy)
+        IEnumerable<SourceLine> eligible, PricingRule policy)
     {
         var totals = new decimal[key.Size];
         decimal weightSum = 0;

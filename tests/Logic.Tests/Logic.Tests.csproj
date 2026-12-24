@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Abstractions/Abstractions.csproj" />
+    <ProjectReference Include="../../src/Logic/Logic.csproj" />
+    <ProjectReference Include="../../src/Models/Models.csproj" />
+  </ItemGroup>
+</Project>

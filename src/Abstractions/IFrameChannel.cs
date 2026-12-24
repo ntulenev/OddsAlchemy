@@ -5,7 +5,7 @@ namespace Abstractions;
 /// <summary>
 /// Connects simulated publishers to the single pricing consumer.
 /// </summary>
-public interface IFeedStream
+public interface IFrameChannel
 {
     /// <summary>
     /// Enqueues a delivery tick with backpressure.

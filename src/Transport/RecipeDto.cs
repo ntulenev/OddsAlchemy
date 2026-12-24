@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using Models;
 
 namespace Transport;
@@ -13,7 +15,7 @@ namespace Transport;
 /// </param>
 public sealed record RecipeDto(
     string Market,
-    RuleDto[] Rules)
+    ImmutableArray<RuleDto> Rules)
 {
     /// <summary>
     /// Rejects unknown names, missing steps and malformed nested input.
@@ -21,11 +23,11 @@ public sealed record RecipeDto(
     public Recipe? ToDomain()
     {
         if (!Enum.TryParse<Market>(Market, out var market) || market.ToString() != Market
-            || Rules is not { Length: > 0 and <= Recipe.MAX_RULES })
+            || Rules.IsDefaultOrEmpty || Rules.Length > Recipe.MAX_RULES)
         {
             return null;
         }
-        var steps = new List<Policy>();
+        var steps = new List<PricingRule>();
         foreach (var item in Rules)
         {
             if (item?.ToDomain(market) is not { } step)

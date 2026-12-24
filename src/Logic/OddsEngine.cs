@@ -26,7 +26,7 @@ public sealed class OddsEngine : IOddsEngine
             .Select(i => FeedProfile.Create(new(i)))];
         _recent = _feeds.ToDictionary(f => f.Id, _ => new Queue<Quote>());
         _policies = [.. Enum.GetValues<Market>().Select(m =>
-            new Recipe(m, [Policy.Create(m, _feeds)]))];
+            new Recipe(m, [PricingRule.Create(m, _feeds)]))];
     }
 
     /// <inheritdoc />

@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Transport;
 
 /// <summary>
@@ -22,5 +24,5 @@ public sealed record ChangeDto(
     int Fixture,
     string Market,
     long At,
-    decimal[] Prices,
-    int[] Selected);
+    ImmutableArray<decimal> Prices,
+    ImmutableArray<int> Selected);

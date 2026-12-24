@@ -319,3 +319,19 @@ dotnet_style_coalesce_expression = true:suggestion
 dotnet_style_null_propagation = true:warning
 dotnet_style_prefer_is_null_check_over_reference_equality_method = true:suggestion
 dotnet_style_prefer_auto_properties = true:suggestion
+
+# The project naming rule uses uppercase words separated by underscores for constants.
+[src/Models/**/{Recipe,SimulationOptions,FeedProfile}.cs]
+dotnet_diagnostic.CA1707.severity = suggestion
+
+# Reproducible simulation noise and fixture draws have no security purpose.
+[{MatchSchedule,MatchScenario,MatchSimulation}.cs]
+dotnet_diagnostic.CA5394.severity = none
+
+# SignalR and the DI container construct these internal host types.
+[src/OddsAlchemy/{Workers,Realtime}/*.cs]
+dotnet_diagnostic.CA1812.severity = suggestion
+
+# WebApplicationFactory uses the public entry point from another assembly.
+[src/OddsAlchemy/Program.cs]
+dotnet_diagnostic.CA1515.severity = suggestion

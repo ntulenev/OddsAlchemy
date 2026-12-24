@@ -1,14 +1,11 @@
 using Abstractions;
 
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-
-namespace Logic.Simulation;
+namespace OddsAlchemy.Workers;
 
 /// <summary>
 /// Feeds scheduled football prices to the in-memory channel until host shutdown.
 /// </summary>
-public sealed class FeedSimulator : BackgroundService
+internal sealed class FeedSimulator : BackgroundService
 {
     /// <summary>
     /// Connects the scenario to live profiles and the bounded input stream.
@@ -19,15 +16,25 @@ public sealed class FeedSimulator : BackgroundService
     /// <param name="stream">
     /// Destination for normalized outcomes.
     /// </param>
+    /// <param name="simulation">
+    /// Shared timeline and simulated quote delivery.
+    /// </param>
+    /// <param name="clock">
+    /// Host clock for live delivery ticks.
+    /// </param>
     /// <param name="logger">
     /// Host diagnostics for the simulated publishers.
     /// </param>
-    public FeedSimulator(IOddsEngine engine, IFeedStream stream,
-        ILogger<FeedSimulator> logger)
+    public FeedSimulator(IFrameProcessor engine, IFrameChannel stream,
+        IMatchSimulation simulation, TimeProvider clock, ILogger<FeedSimulator> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(engine);
         ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(simulation);
+        ArgumentNullException.ThrowIfNull(clock);
+        _simulation = simulation;
+        _clock = clock;
         _logger = logger;
         _engine = engine;
         _stream = stream;
@@ -36,12 +43,14 @@ public sealed class FeedSimulator : BackgroundService
     /// <inheritdoc />
     public override Task StartAsync(CancellationToken cancellationToken)
     {
-        var kickoff = DateTimeOffset.UtcNow;
-        _simulation = new(kickoff, Random.Shared);
-        _logger.LogInformation("Starting {Count} feeds at {Kickoff}",
-            _engine.Feeds.Length, kickoff);
+        var kickoff = _simulation.Kickoff;
+        if (_logger.IsEnabled(LogLevel.Information))
+        {
+            _logger.LogInformation("Starting {Count} feeds at {Kickoff}",
+                _engine.Feeds.Length, kickoff);
+        }
         // Pre-roll completes before the HTTP server accepts its first request.
-        for (var now = kickoff - _warmup; now <= kickoff; now += MatchSimulation.Tick)
+        for (var now = kickoff - _warmup; now <= kickoff; now += _simulation.Tick)
         {
             cancellationToken.ThrowIfCancellationRequested();
             _engine.Process(_simulation.Advance(now, _engine.Feeds));
@@ -52,17 +61,18 @@ public sealed class FeedSimulator : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(MatchSimulation.Tick);
+        using var timer = new PeriodicTimer(_simulation.Tick, _clock);
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
         {
-            var frame = _simulation!.Advance(DateTimeOffset.UtcNow, _engine.Feeds);
+            var frame = _simulation.Advance(_clock.GetUtcNow(), _engine.Feeds);
             await _stream.WriteAsync(frame, stoppingToken).ConfigureAwait(false);
         }
     }
 
     private static readonly TimeSpan _warmup = TimeSpan.FromSeconds(125);
     private readonly ILogger<FeedSimulator> _logger;
-    private readonly IOddsEngine _engine;
-    private readonly IFeedStream _stream;
-    private MatchSimulation? _simulation;
+    private readonly IFrameProcessor _engine;
+    private readonly IFrameChannel _stream;
+    private readonly IMatchSimulation _simulation;
+    private readonly TimeProvider _clock;
 }

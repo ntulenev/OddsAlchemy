@@ -1,14 +1,27 @@
-using Logic;
 using Logic.Simulation;
 
 using Microsoft.Extensions.Options;
 
 using Models;
 
-namespace OddsAlchemy.Tests;
+namespace Logic.Tests;
 
 public sealed class PublicationTests
 {
+    [Fact]
+    public void SameSeedReplaysPricesAndDeliveryTimes()
+    {
+        var first = new MatchSimulation(_start, new Random(17));
+        var replay = new MatchSimulation(_start, new Random(17));
+        var feed = FeedProfile.Create(new(1));
+        for (var now = _start; now <= _start.AddSeconds(5); now += first.Tick)
+        {
+            var expected = first.Advance(now, [feed]);
+            var actual = replay.Advance(now, [feed]);
+            Assert.Equal<Quote>(expected.Updates, actual.Updates);
+        }
+    }
+
     [Fact]
     public void LiveAndUpcomingMatchesFollowIndependentProviderIntervals()
     {
@@ -80,7 +93,7 @@ public sealed class PublicationTests
         var engine = new OddsEngine(Options.Create(new SimulationOptions()));
         var sim = new MatchSimulation(_start, new Random(17));
         var until = _start.AddSeconds(95);
-        for (var now = _start; now <= until; now += MatchSimulation.Tick)
+        for (var now = _start; now <= until; now += sim.Tick)
         {
             engine.Process(sim.Advance(now, engine.Feeds));
             var state = engine.Read(false);

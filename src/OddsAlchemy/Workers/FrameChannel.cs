@@ -4,12 +4,12 @@ using Abstractions;
 
 using Models;
 
-namespace Logic;
+namespace OddsAlchemy.Workers;
 
 /// <summary>
 /// Bounds queued deliveries without dropping outcomes when pricing slows.
 /// </summary>
-public sealed class FeedStream : IFeedStream
+internal sealed class FrameChannel : IFrameChannel
 {
     /// <inheritdoc />
     public ValueTask WriteAsync(Frame frame, CancellationToken token) =>

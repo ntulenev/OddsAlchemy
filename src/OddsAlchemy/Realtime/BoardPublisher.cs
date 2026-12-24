@@ -14,22 +14,27 @@ internal sealed class BoardPublisher : BackgroundService
     /// <summary>
     /// Connects the shared session to the dashboard hub.
     /// </summary>
-    /// <param name="demo">
+    /// <param name="reader">
     /// Consistent snapshot reader.
     /// </param>
     /// <param name="hub">
     /// Connected dashboard clients.
     /// </param>
+    /// <param name="clock">
+    /// Time source for the broadcast interval.
+    /// </param>
     /// <param name="logger">
     /// Diagnostics for interrupted broadcasts.
     /// </param>
-    public BoardPublisher(IDemo demo, IHubContext<BoardHub> hub,
-        ILogger<BoardPublisher> logger)
+    public BoardPublisher(IBoardReader reader, IHubContext<BoardHub> hub,
+        TimeProvider clock, ILogger<BoardPublisher> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
-        ArgumentNullException.ThrowIfNull(demo);
+        ArgumentNullException.ThrowIfNull(reader);
         ArgumentNullException.ThrowIfNull(hub);
-        _demo = demo;
+        ArgumentNullException.ThrowIfNull(clock);
+        _clock = clock;
+        _reader = reader;
         _hub = hub;
         _logger = logger;
     }
@@ -37,12 +42,12 @@ internal sealed class BoardPublisher : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_interval);
+        using var timer = new PeriodicTimer(_interval, _clock);
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
             try
             {
-                var response = BoardDto.FromDomain(_demo.Read(history: false));
+                var response = BoardDto.FromDomain(_reader.Read(history: false));
                 await _hub.Clients.All.SendAsync(BoardDto.EVENT, response, stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
@@ -53,7 +58,8 @@ internal sealed class BoardPublisher : BackgroundService
     }
 
     private static readonly TimeSpan _interval = TimeSpan.FromMilliseconds(500);
-    private readonly IDemo _demo;
+    private readonly TimeProvider _clock;
+    private readonly IBoardReader _reader;
     private readonly IHubContext<BoardHub> _hub;
     private readonly ILogger<BoardPublisher> _logger;
 }
