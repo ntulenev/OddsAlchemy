@@ -10,6 +10,20 @@ namespace OddsAlchemy.Tests;
 
 public sealed class DemoApiTests
 {
+    [Theory]
+    [InlineData("odds.example.test:5076")]
+    [InlineData("192.0.2.10:5076")]
+    public async Task AcceptsNonLocalHostHeadersAsync(string hostHeader)
+    {
+        await using var host = new WebApplicationFactory<Program>();
+        using var client = host.CreateClient();
+        client.DefaultRequestHeaders.Host = hostHeader;
+
+        using var response = await client.GetAsync("/health");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     [Fact]
     public async Task OutageSwitchesFeedsAndInvalidChangesDoNotMutateRulesAsync()
     {

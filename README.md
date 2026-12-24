@@ -12,6 +12,16 @@ dotnet run --project src/OddsAlchemy
 
 Open [localhost:5076](http://localhost:5076). The build restores the locked browser dependencies and bundles the client. The running app uses local assets and simulated feeds. It has no database, external broker, provider account, wagering or settlement.
 
+### Run on a trusted network
+
+The app accepts any HTTP host name (`AllowedHosts` is `*`). The default launch profile listens on localhost. To listen on all network interfaces instead, start the demo with the `lan` profile.
+
+```sh
+dotnet run --project src/OddsAlchemy --launch-profile lan
+```
+
+Open `http://<server-name-or-IP>:5076` from another device. Anyone who can reach the demo can change the shared rules and provider settings. Use this profile only on a trusted network.
+
 ## Try a feed
 
 1. Open **Data Providers Setup**. Choose live and pre-match intervals for each provider, then click **Apply** on its row. To simulate a delayed feed, set Atlas latency to 4000 ms. **Reset profiles** restores provider defaults.
@@ -25,7 +35,7 @@ Luna opens automatically on the first successful visit in each browser profile. 
 
 Click or tap Luna, the witch in the lower-right corner, to reopen the guide for the current page. Pick any topic to jump to a highlighted control or follow the steps with **Next**. On **Rule Builder**, choose **Explain odds** in Luna’s topics and press **Next** to open the first match, or open any match yourself. Inside the snapshot, **Luna’s guide** starts the walkthrough for the selected match. Luna winks and waves on hover or keyboard focus. During the walkthrough she points out controls, inspects settings and celebrates results. Reduced motion keeps the expressions and skips the movement. The guide never applies settings. Press Escape or use the close button to dismiss it.
 
-All viewers share published rules and simulator settings. Editing a draft affects only that tab. Reloading discards unpublished drafts. The demo has no authentication and is intended for local use.
+All viewers share published rules and simulator settings. Editing a draft affects only that tab. Reloading discards unpublished drafts. The demo has no authentication.
 
 ## Simulation
 
