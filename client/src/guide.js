@@ -1,4 +1,5 @@
 import './guide.css';
+import './luna.css';
 import { topics } from './topics.js';
 
 const seenKey = 'oddsAlchemy.luna.seen';
@@ -19,6 +20,16 @@ export function createGuide({ document, window, links }) {
   const $ = selector => document.querySelector(selector);
   const companion = $('#companion');
   const panel = $('#guide');
+  const luna = panel.querySelector('.luna');
+
+  // Keep the original portrait until the full sheet is ready, including on slow connections.
+  const reactions = new window.Image();
+  reactions.src = '/luna-reactions.png';
+  reactions.decode().then(() => {
+    document.body.style.setProperty('--luna-art', 'url("' + reactions.src + '")');
+    document.body.classList.add('luna-ready');
+  }).catch(() => { /* Leave the original portrait visible if the sheet fails to load. */ });
+
   const topic = $('#guide-topic');
   const back = $('#guide-back');
   const next = $('#guide-next');
@@ -36,12 +47,12 @@ export function createGuide({ document, window, links }) {
     const route = link.hash.slice(2);
     const group = document.createElement('optgroup');
     group.label = link.textContent;
-    topics[route].forEach(([name, selector, text], position) => {
+    topics[route].forEach(([name, selector, pose, text], position) => {
       const option = document.createElement('option');
       option.value = steps.length;
       option.textContent = name;
       group.append(option);
-      steps.push({ route, selector, text, position, inside: selector.startsWith('#explanation ') });
+      steps.push({ route, selector, pose, text, position, inside: selector.startsWith('#explanation ') });
     });
     topic.append(group);
   }
@@ -67,6 +78,7 @@ export function createGuide({ document, window, links }) {
     const inDialog = step.inside && dialog.open;
     dock(inDialog);
     const target = waiting ? $('#preview') : $(step.selector) ?? (index === intro ? $('#preview') : null);
+    luna.dataset.pose = waiting || target?.matches('.explain-result.stopped') ? 'think' : step.pose;
     $('#guide-text').textContent = waiting
       ? 'I need a valid preview for this step. Check the draft settings or wait for prices to arrive.'
       : target?.dataset.guideText ?? step.text;
