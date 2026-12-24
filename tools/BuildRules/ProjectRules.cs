@@ -37,7 +37,8 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             start.RegisterSyntaxNodeAction(CheckBoundary, SyntaxKind.IdentifierName,
                 SyntaxKind.GenericName);
             start.RegisterSyntaxNodeAction(CheckLogger, SyntaxKind.Parameter);
-            start.RegisterSyntaxNodeAction(CheckHandler, SyntaxKind.InvocationExpression);
+            start.RegisterOperationAction(c => RouteHandlerRule.Check(c, _route),
+                OperationKind.Invocation);
         });
     }
 
@@ -282,74 +283,6 @@ public sealed class ProjectRules : DiagnosticAnalyzer
             }
         }
         Report(context, _logger, param);
-    }
-
-    private static void CheckHandler(SyntaxNodeAnalysisContext context)
-    {
-        var call = (InvocationExpressionSyntax)context.Node;
-        if (call.Expression is not MemberAccessExpressionSyntax access
-            || !access.Name.Identifier.ValueText.StartsWith("Map",
-                StringComparison.Ordinal)
-            || context.SemanticModel.GetSymbolInfo(call,
-                        context.CancellationToken).Symbol
-                is not IMethodSymbol method
-            || method.ContainingType.Name != "EndpointRouteBuilderExtensions")
-        {
-            return;
-        }
-
-        foreach (var arg in call.ArgumentList.Arguments)
-        {
-            var handler = context.SemanticModel.GetSymbolInfo(arg.Expression,
-                context.CancellationToken).Symbol as IMethodSymbol;
-            if (handler is null)
-            {
-                continue;
-            }
-            foreach (var p in handler.Parameters)
-            {
-                var type = p.Type;
-                if (IsTransportValue(type, new HashSet<ITypeSymbol>(
-                        SymbolEqualityComparer.Default))
-                    || type.ToDisplayString() == "System.Threading.CancellationToken"
-                    || type.ContainingAssembly?.Name == "Abstractions"
-                    && type.TypeKind == TypeKind.Interface
-                    && type.ContainingNamespace.ToDisplayString()
-                        == "Abstractions.Application")
-                {
-                    continue;
-                }
-                Report(context, _route, arg);
-            }
-        }
-    }
-
-    private static bool IsTransportValue(ITypeSymbol type, HashSet<ITypeSymbol> seen)
-    {
-        if (!seen.Add(type))
-        {
-            return true;
-        }
-        if (type is IArrayTypeSymbol array)
-        {
-            return IsTransportValue(array.ElementType, seen);
-        }
-        if (type.SpecialType is not (SpecialType.None or SpecialType.System_Object))
-        {
-            return true;
-        }
-        if (type is INamedTypeSymbol { IsGenericType: true } named
-            && !named.TypeArguments.All(t => IsTransportValue(t, seen)))
-        {
-            return false;
-        }
-        if (type.ContainingAssembly?.Name != "Transport")
-        {
-            return false;
-        }
-        return type.GetMembers().OfType<IPropertySymbol>()
-            .Where(p => p.DeclaredAccessibility == Accessibility.Public && !p.IsStatic)
-            .All(p => IsTransportValue(p.Type, seen));
     }
 
     private static void Report(SyntaxNodeAnalysisContext context,
