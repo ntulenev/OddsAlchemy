@@ -60,7 +60,7 @@ public sealed class OddsEngine : IOddsEngine
             _window = frame.Window;
             foreach (var quote in frame.Updates)
             {
-                if (quote is not null && _roster.Contains(quote.Feed)
+                if (quote is not null && _roster.CanPublish(quote.Feed)
                     && frame.CanDeliver(quote)
                     && _book.Accept(quote))
                 {

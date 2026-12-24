@@ -122,6 +122,10 @@ public sealed class Recipe
                 nameof(feeds));
         }
         var key = new MarketKey(fixture.Id, Market);
+        var scoreSince = fixture.CurrentScoreSince(now);
+        bool finished = now >= fixture.End;
+        bool decided = finished
+            || Market == Market.Total25 && fixture.ScoreAt(now).TotalDecided;
         for (int i = 0; i < Rules.Length; i++)
         {
             var rule = Rules[i];
@@ -131,12 +135,12 @@ public sealed class Recipe
                 continue;
             }
 
-            bool decided = Market == Market.Total25 && fixture.ScoreAt(now).TotalDecided;
             var line = decided
                 ? new MarketState(key, [.. rule.Sources.Select(s =>
                     new SourceLine(s.Feed, book.Quotes(s.Feed, key), "Decided"))],
-                    [], [], "Over 2.5 decided after the third goal.", i)
-                : book.PriceValidated(key, rule, feeds, now, now < fixture.Kickoff) with
+                    [], [], finished ? "Match finished."
+                        : "Over 2.5 decided after the third goal.", i)
+                : book.PriceValidated(key, rule, feeds, now, scoreSince) with
                 {
                     RuleIndex = i
                 };

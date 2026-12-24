@@ -50,11 +50,7 @@ public sealed class MatchSimulation : IMatchSimulation
             _live = live;
         }
         bool goal = score != _score;
-        if (goal)
-        {
-            _score = score;
-            _scoreChangedAt = now;
-        }
+        _score = score;
 
         foreach (var feed in feeds)
         {
@@ -68,8 +64,10 @@ public sealed class MatchSimulation : IMatchSimulation
         while (_pending.TryPeek(out _, out var due) && due <= now)
         {
             var quote = _pending.Dequeue();
-            // A goal invalidates in-flight live prices only.
-            if (quote.Key.Fixture != match.Id || quote.SourceTime >= _scoreChangedAt)
+            // Ignore deliveries queued before a goal, a pause or a reopening.
+            var key = (quote.Feed, quote.Key.Fixture);
+            if (_publications.TryGetValue(key, out var publication)
+                && quote.Sequence >= publication.FirstSequence)
             {
                 arrivals.Add(quote);
             }
@@ -99,8 +97,8 @@ public sealed class MatchSimulation : IMatchSimulation
 
         // Rotate partial prices per fixture, independently of other publications.
         long rotation = opening ? 0 : last.Rotation + 1;
-        _publications[key] = (now, rotation);
         long sequence = _sequences.GetValueOrDefault(feed.Id) + 1;
+        _publications[key] = (now, rotation, opening ? sequence : last.FirstSequence);
         _sequences[feed.Id] = sequence;
         foreach (var market in _markets)
         {
@@ -136,10 +134,9 @@ public sealed class MatchSimulation : IMatchSimulation
     private readonly MatchSchedule _schedule;
     private readonly PriorityQueue<Quote, DateTimeOffset> _pending = new();
     private readonly Dictionary<(FeedId, FixtureId),
-        (DateTimeOffset At, long Rotation)> _publications = [];
+        (DateTimeOffset At, long Rotation, long FirstSequence)> _publications = [];
     private readonly Dictionary<FeedId, long> _sequences = [];
     private FixtureId _active;
     private Score _score;
-    private DateTimeOffset _scoreChangedAt;
     private bool _live;
 }
