@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#181838">
+  <title>OddsAlchemy</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/assets/main.css">
+  <script type="module" src="/assets/main.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#/builder"><img width="40" height="40" src="/mark.svg" alt=""><span>Odds<em>Alchemy</em></span></a>
+      <nav aria-label="Workspace">
+        <a href="#/builder"><i data-icon="Workflow"></i>Synthetic builder</a>
+        <a href="#/output"><i data-icon="ChartSpline"></i>Synthetic output</a>
+        <a href="#/inputs"><i data-icon="Radio"></i>Input feeds</a>
+
+        <a href="#/simulator"><i data-icon="SlidersHorizontal"></i>Simulator</a>
+      </nav>
+      <div class="connection"><span id="live" role="status">Connecting</span>
+      <time id="clock"></time></div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="page-heading">
+      <div class="row"><h1 id="page-title">Synthetic builder</h1><span class="demo"><i data-icon="FlaskConical"></i>Demo</span></div>
+      <div class="actions">
+        <button id="freeze" hidden></button>
+        <a href="#/builder" class="button primary" id="edit" hidden><i data-icon="SlidersHorizontal"></i>Edit rules</a>
+      </div>
+    </div>
+    <div id="loading" role="status">Connecting to the simulator…</div>
+    <section id="output" hidden>
+      <div class="workspace">
+        <section class="panel plot">
+          <div class="plot-top">
+            <div class="select-match">
+              <div id="match-phase"></div>
+              <div id="fixture-label"></div>
+              <select aria-label="Select fixture" id="fixture"></select>
+            </div>
+            <div class="segments" id="market">
+              <button data-market="Winner">1X2</button><button data-market="Total25">Total 2.5</button>
+            </div>
+          </div>
+          <div class="plot-info">
+            <div id="prices"></div>
+            <div class="segments small" id="period">
+              <button data-range="30">30s</button><button data-range="60">1m</button><button data-range="120">2m</button>
+            </div>
+          </div>
+          <div id="chart" role="img" aria-label="Live decimal odds history"></div>
+        </section>
+        <aside class="panel sources">
+          <div class="panel-heading"><h2><i data-icon="GitFork"></i>Source selection</h2>
+            <a class="rule-link" href="#/builder" id="rule"></a>
+          </div>
+          <div class="rank-head"><span>Feed</span><span>Latency</span><span>Status</span><span></span></div>
+          <div id="rank"></div>
+          <div class="age-meter">
+            <div><span>Output age</span><span id="age"></span></div>
+            <div class="track"><div id="fill"></div></div>
+          </div>
+          <div id="reason"></div>
+          <a class="text-link" href="#/inputs">Compare input odds<i data-icon="ArrowUpRight"></i></a>
+        </aside>
+      </div>
+      <section class="panel table-panel">
+        <div class="panel-heading">
+          <h2>Match schedule <span id="count"></span></h2>
+          <label class="search"><i data-icon="Search"></i><input id="search" type="search" aria-label="Search fixtures" placeholder="Search fixtures"></label>
+        </div>
+        <div class="scroll"><table id="overview"></table></div>
+        <div id="schedule-info"></div>
+      </section>
+    </section>
+    <section id="inputs" hidden>
+      <div class="panel table-panel">
+        <div class="panel-heading filters">
+          <h2>Provider comparison</h2>
+          <div class="row">
+            <select id="compare-fixture" aria-label="Input fixture"></select>
+            <select id="compare-market" aria-label="Input market"><option value="Winner">1X2</option><option value="Total25">Total 2.5</option></select>
+          </div>
+        </div>
+        <div class="scroll"><table id="comparison"></table></div>
+      </div>
+      <section class="panel table-panel">
+        <div class="panel-heading"><h2><i data-icon="Activity"></i>Incoming events</h2>
+          <select id="feed-filter" aria-label="Filter by feed"></select>
+        </div>
+        <div class="scroll"><table id="events"></table></div>
+      </section>
+    </section>
+    <section id="builder" hidden>
+      <form id="rules">
+        <div class="builder-bar">
+          <select id="rule-market" aria-label="Rule market"><option value="Winner">Match winner · 1X2</option><option value="Total25">Total goals · 2.5</option></select>
+          <span id="draft-status"></span>
+          <div class="row"><button type="button" id="discard">Discard changes</button>
+            <button type="submit" class="primary"><i data-icon="Check"></i>Apply rules</button></div>
+        </div>
+        <div class="studio">
+          <div class="rule-nav">
+            <section class="panel">
+              <div class="panel-heading"><h2>Rule order</h2><button type="button" id="add"><i data-icon="Plus"></i>Add rule</button></div>
+              <p>First matching rule wins.</p>
+              <div id="steps"></div>
+            </section>
+            <section class="panel templates">
+              <h2><i data-icon="WandSparkles"></i>Presets</h2>
+              <p>Load a starting point into the draft.</p>
+              <button type="button" data-preset="phase"><i data-icon="Split"></i><span>Live + pre-match<small>Fresh live odds, blended pre-match</small></span></button>
+              <button type="button" data-preset="late"><i data-icon="Timer"></i><span>Late game<small>Tighten rules after 70 minutes</small></span></button>
+              <button type="button" data-preset="quality"><i data-icon="ShieldCheck"></i><span>Quality first<small>Require two high-quality feeds</small></span></button>
+            </section>
+          </div>
+          <div class="panel" id="editor"></div>
+          <aside class="panel results">
+            <div class="panel-heading"><h2><i data-icon="Activity"></i>Live preview</h2><span id="preview-count"></span></div>
+            <div id="preview"></div>
+            <a class="text-link" href="#/output">View published output<i data-icon="ArrowUpRight"></i></a>
+          </aside>
+        </div>
+      </form>
+    </section>
+    <section id="simulator" hidden>
+      <div class="panel settings">
+        <div class="panel-heading"><h2>Feed profiles</h2><button id="reset">Reset profiles</button></div>
+        <p>Pause a feed to trigger an outage. Changes affect all connected viewers and reset on restart.</p>
+        <div id="profiles"></div>
+      </div>
+    </section>
+    <footer><span><i data-icon="FlaskConical"></i>Simulated data only</span><span>In-memory session</span></footer>
+  </main>
+  <div id="message" role="status" hidden></div>
+</body>
+</html>
