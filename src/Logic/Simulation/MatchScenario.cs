@@ -23,7 +23,7 @@ internal static class MatchScenario
     /// Source score controlling its independent pricing error.
     /// </param>
     /// <param name="random">
-    /// Session random source for repeatable price variation.
+    /// Provider random source for repeatable price variation.
     /// </param>
     internal static decimal[] Prices(Fixture fixture, Market market,
         DateTimeOffset time, int quality, Random random)

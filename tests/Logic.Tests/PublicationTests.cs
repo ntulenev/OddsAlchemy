@@ -23,6 +23,44 @@ public sealed class PublicationTests
     }
 
     [Fact]
+    public void UnsupportedProviderCannotAdvanceTheSchedule()
+    {
+        var sim = new MatchSimulation(_start, new Random(17));
+        var last = FeedProfile.Create(new(SimulationOptions.MAX_FEEDS));
+        var invalid = FeedProfile.Create(new(SimulationOptions.MAX_FEEDS + 1));
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            sim.Advance(_start.AddHours(6), [last, invalid]));
+
+        var frame = sim.Advance(_start, [last]);
+        Assert.Equal(_start, frame.Window.Fixtures[0].Kickoff);
+        Assert.NotEmpty(frame.Updates);
+        Assert.All(frame.Updates, q => Assert.Equal(last.Id, q.Feed));
+    }
+
+    [Fact]
+    public void PausingOneProviderKeepsOtherPricesAndDeliveriesReproducible()
+    {
+        var baseline = new MatchSimulation(_start, new Random(17));
+        var outage = new MatchSimulation(_start, new Random(17));
+        var atlas = FeedProfile.Create(new(1));
+        var beacon = FeedProfile.Create(new(2));
+        var paused = atlas with { Paused = true };
+        for (var now = _start; now <= _start.AddSeconds(5); now += baseline.Tick)
+        {
+            var expected = baseline.Advance(now, [atlas, beacon]);
+            var actual = outage.Advance(now, [paused, beacon]);
+            Assert.Equal(OrderedQuotes(expected, beacon.Id),
+                OrderedQuotes(actual, beacon.Id));
+        }
+    }
+
+    private static IEnumerable<Quote> OrderedQuotes(Frame frame, FeedId feed) =>
+        frame.Updates.Where(q => q.Feed == feed)
+            .OrderBy(q => q.Sequence).ThenBy(q => q.Key.Market)
+            .ThenBy(q => q.Outcome);
+
+    [Fact]
     public void LiveAndUpcomingMatchesFollowIndependentProviderIntervals()
     {
         var sim = new MatchSimulation(_start, new Random(17));
