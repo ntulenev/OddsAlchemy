@@ -43,11 +43,13 @@ internal static class ServiceCollectionExtensions
         _ = services.AddSingleton<IRuleService>(Session);
         _ = services.AddSingleton<IFrameProcessor>(Session);
 
-        _ = services.AddSingleton(TimeProvider.System);
+        _ = services.AddSingleton<IDemoClock, DemoClock>();
         _ = services.AddSingleton<IMatchSimulation>(sp =>
-            new MatchSimulation(sp.GetRequiredService<TimeProvider>().GetUtcNow(),
+            new MatchSimulation(sp.GetRequiredService<IDemoClock>().UtcNow,
                 new Random()));
         _ = services.AddSingleton<IFrameChannel, FrameChannel>();
+        _ = services.AddSingleton<IFrameReader>(Channel);
+        _ = services.AddSingleton<IFrameWriter>(Channel);
         _ = services.AddHostedService<SyntheticOddsGenerator>();
         _ = services.AddHostedService<FeedSimulator>();
         _ = services.AddHostedService<BoardPublisher>();
@@ -55,6 +57,9 @@ internal static class ServiceCollectionExtensions
 
     private static IOddsEngine Session(IServiceProvider provider) =>
         provider.GetRequiredService<IOddsEngine>();
+
+    private static IFrameChannel Channel(IServiceProvider provider) =>
+        provider.GetRequiredService<IFrameChannel>();
 
     private const string SECTION = "Simulation";
 }

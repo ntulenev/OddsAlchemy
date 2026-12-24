@@ -25,8 +25,8 @@ internal sealed class FeedSimulator : BackgroundService
     /// <param name="logger">
     /// Host diagnostics for the simulated publishers.
     /// </param>
-    public FeedSimulator(IFrameProcessor engine, IFrameChannel stream,
-        IMatchSimulation simulation, TimeProvider clock, ILogger<FeedSimulator> logger)
+    public FeedSimulator(IFrameProcessor engine, IFrameWriter stream,
+        IMatchSimulation simulation, IDemoClock clock, ILogger<FeedSimulator> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
         ArgumentNullException.ThrowIfNull(engine);
@@ -61,10 +61,10 @@ internal sealed class FeedSimulator : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(_simulation.Tick, _clock);
-        while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false))
+        await foreach (var now in _clock.TicksAsync(_simulation.Tick, stoppingToken)
+            .ConfigureAwait(false))
         {
-            var frame = _simulation.Advance(_clock.GetUtcNow(), _engine.Feeds);
+            var frame = _simulation.Advance(now, _engine.Feeds);
             await _stream.WriteAsync(frame, stoppingToken).ConfigureAwait(false);
         }
     }
@@ -72,7 +72,7 @@ internal sealed class FeedSimulator : BackgroundService
     private static readonly TimeSpan _warmup = TimeSpan.FromSeconds(125);
     private readonly ILogger<FeedSimulator> _logger;
     private readonly IFrameProcessor _engine;
-    private readonly IFrameChannel _stream;
+    private readonly IFrameWriter _stream;
     private readonly IMatchSimulation _simulation;
-    private readonly TimeProvider _clock;
+    private readonly IDemoClock _clock;
 }
