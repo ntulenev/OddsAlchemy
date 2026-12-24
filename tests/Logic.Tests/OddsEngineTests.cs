@@ -108,6 +108,38 @@ public sealed class OddsEngineTests
     }
 
     [Fact]
+    public void ExplanationUsesTheSameNormalizedBlendAndMarginAsPublishedOdds()
+    {
+        var engine = CreateEngine();
+        engine.Process(new(_now, _window, [.. Line(1), Quote(2, 0, 3.2m),
+            Quote(2, 1, 1.6m), Quote(2, 2, 3.2m)]));
+        var rule = _policy with
+        {
+            Strategy = Strategy.Blend,
+            MarginPercent = 4,
+            Sources = [new(new(1), 3), new(new(2), 1), new(new(3), 0)]
+        };
+        var recipe = Recipe.TryCreate(Market.Winner, [rule]);
+        Assert.NotNull(recipe);
+        var preview = engine.Preview(recipe)!.Value[0];
+        var math = preview.Draft.Calculation;
+        Assert.NotNull(math);
+        Assert.Equal<decimal>([16m / 7, 3.2m, 4m], math.FairPrices);
+        Assert.Equal(4m / 1.04m, math.BeforeRounding[2]);
+        Assert.Equal<decimal>([2.20m, 3.08m, 3.85m], math.Prices);
+        Assert.Equal<decimal>([2m, 4m, 4m], preview.Published);
+        Assert.Null(preview.Active.Calculation);
+
+        var changed = engine.Apply(recipe);
+        Assert.NotNull(changed);
+        var after = engine.Preview(recipe)!.Value[0];
+        Assert.Equal<decimal>(math.Prices, changed.Markets[0].Prices);
+        Assert.Equal<decimal>(math.Prices, after.Published);
+        Assert.Equal<decimal>(math.Prices, after.ActiveSteps[^1].Result!.Prices);
+        Assert.Equal<decimal>([2m, 4m, 4m], preview.Published);
+    }
+
+    [Fact]
     public void InvalidSettingsAndIncoherentPricesNeverReachOutput()
     {
         var engine = CreateEngine();

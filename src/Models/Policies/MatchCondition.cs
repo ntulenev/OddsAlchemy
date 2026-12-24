@@ -49,27 +49,52 @@ public sealed record MatchCondition(
     /// <param name="now">
     /// Current clock instant.
     /// </param>
-    public bool Matches(Fixture fixture, DateTimeOffset now)
+    public bool Matches(Fixture fixture, DateTimeOffset now) =>
+        Mismatch(fixture, now) is null;
+
+    /// <summary>
+    /// Returns the first failed condition or null for a matching fixture.
+    /// </summary>
+    /// <param name="fixture">
+    /// Scheduled match under consideration.
+    /// </param>
+    /// <param name="now">
+    /// Evaluation instant for the score and match clock.
+    /// </param>
+    internal string? Mismatch(Fixture fixture, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(fixture);
         if (League is not null && League != fixture.League)
         {
-            return false;
+            return $"Requires {League}.";
+        }
+        if (Live != (now >= fixture.Kickoff))
+        {
+            return Live ? "Requires a live match." : "Requires a pre-match fixture.";
         }
         if (!Live)
         {
-            return now < fixture.Kickoff;
+            return null;
         }
-        var elapsed = (now - fixture.Kickoff).TotalMinutes;
+        double elapsed = (now - fixture.Kickoff).TotalMinutes;
+        if (elapsed < FromMinute || elapsed >= ToMinute)
+        {
+            return $"Applies from minute {FromMinute} until minute {ToMinute}.";
+        }
         var goals = fixture.ScoreAt(now);
-        return elapsed >= FromMinute && elapsed < ToMinute
-            && goals.Home + goals.Away >= MinGoals && Score switch
-            {
-                ScoreFilter.Tied => goals.Home == goals.Away,
-                ScoreFilter.HomeLeads => goals.Home > goals.Away,
-                ScoreFilter.AwayLeads => goals.Home < goals.Away,
-                _ => true
-            };
+        if (goals.Home + goals.Away < MinGoals)
+        {
+            return $"Requires at least {MinGoals} goals.";
+        }
+        return Score switch
+        {
+            ScoreFilter.Tied when goals.Home != goals.Away => "Requires a tie.",
+            ScoreFilter.HomeLeads when goals.Home <= goals.Away =>
+                "Requires a home lead.",
+            ScoreFilter.AwayLeads when goals.Home >= goals.Away =>
+                "Requires an away lead.",
+            _ => null
+        };
     }
 
     private const int MAX_GOALS = 6;

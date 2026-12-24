@@ -18,8 +18,8 @@ Open [localhost:5076](http://localhost:5076). The build restores the locked brow
 2. In **Input Odds**, select a match to see each provider’s update interval, prices, age and eligibility. The event log shows the latest arrivals across matches.
 3. Open **Rule Builder** and choose **Match winner · 1X2**. Try the **Live + pre-match** preset. The first step takes the freshest eligible live market. The second blends upcoming matches with a target margin. The default rule handles missing coverage.
 4. Add, duplicate or move rules. Each condition in one rule must match. A match can use **Try next rule** when coverage is insufficient, or **Suspend** to stop. The last rule always suspends if no usable line remains.
-5. Use **Compare inputs** to inspect raw prices, exclusions and published prices alongside the draft. The preview compares both calculations at the same tick. **Apply rules** publishes the whole selected market across all matches.
-6. On **Synthetic Odds**, select a fixture to see its odds, oldest required input and source changes. Pause a provider to trigger fallback. **Pause view** freezes just this tab.
+5. Select **Explain odds** on a preview match. Switch between **Draft** and **Published** to see how each rule set priced the same tick. Choose an outcome and expand providers to inspect timing, quality, the margin checks and any exclusions. **Refresh snapshot** captures new quotes without applying changes. **Compare inputs** keeps the compact comparison in the preview.
+6. **Apply rules** publishes the whole selected market across all matches. On **Synthetic Odds**, select a fixture to see its odds, oldest required input and source changes. Pause a provider to trigger fallback. **Pause view** freezes just this tab.
 
 Click or tap Luna, the witch in the lower-right corner, to open the guide for the current page. Pick any topic to jump to a highlighted control or follow the steps with **Next**. The guide never applies settings. Press Escape or use the close button to dismiss it.
 
@@ -31,6 +31,10 @@ All viewers share published rules and simulator settings. Editing a draft affect
 - Scorelines range from 0–0 to 3–3. Illustrative weights favor low scores. Each match gets private randomized goal times. The browser only receives goals already scored. Prices move with the score, remaining time and provider noise. The Total 2.5 market closes after the third goal.
 - The first chart includes 125 seconds of simulated pre-match activity. Each provider publishes pre-match odds every 30 seconds by default (configurable from 1 to 600 seconds). At kickoff the visible window opens with complete prices and the current match switches to live timing (250–5000 ms). Goals refresh the live match alone. Single-outcome providers rotate independently for each match. Delayed and duplicate messages cannot overwrite newer outcomes.
 - Set `Simulation__FeedCount` from 1 to 8 before startup to change the number of sources. The default is three. The application validates this option on startup.
+
+## Follow a calculation
+
+Try **Live + pre-match** and explain an upcoming match. The engine skips the live rule and evaluates the pre-match blend. The explanation lists each provider’s complete line, the effective age limit, its weight and the selection decision. Below that, follow the calculation for Home, Draw or Away from implied probabilities through normalization, weighting, the 3% target margin and final rounding. A suspension shows the reason in place of a price. The snapshot stays fixed while the simulation continues.
 
 ## Pricing rules
 

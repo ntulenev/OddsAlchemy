@@ -37,6 +37,14 @@ public sealed class RecipeTests
         Assert.NotNull(recipe);
         var draft = engine.Preview(recipe)!.Value;
         Assert.Equal(2, draft[0].Draft.RuleIndex);
+        var steps = draft[0].DraftSteps;
+        Assert.Equal(3, steps.Length);
+        Assert.All(steps[0].Result!.Inputs,
+            i => Assert.Equal("Low quality", i.Exclusion));
+        Assert.Null(steps[1].Result);
+        Assert.Equal("Requires a pre-match fixture.", steps[1].Mismatch);
+        Assert.Same(draft[0].Draft, steps[2].Result);
+        Assert.Null(draft[1].DraftSteps[0].Result);
         Assert.Equal(1, draft[1].Draft.RuleIndex);
         Assert.InRange(draft[1].Draft.Prices.Sum(p => 1 / p), 1.04m, 1.06m);
         Assert.Equal(published.Revision, engine.Read(false).Revision);

@@ -38,9 +38,19 @@ internal static class Consensus
             middle[i] = (values[half] + values[(values.Length - 1) / HALF]) / HALF;
         }
 
-        return [.. inputs.Select(line => probabilities.TryGetValue(line.Feed, out var p)
-            && p.Where((v, i) => Math.Abs(v - middle[i]) > limit.Value).Any()
-            ? line with { Exclusion = "Deviation" } : line)];
+        return [.. inputs.Select(line =>
+        {
+            if (!probabilities.TryGetValue(line.Feed, out var values))
+            {
+                return line;
+            }
+            decimal deviation = values.Select((v, i) => Math.Abs(v - middle[i])).Max();
+            return line with
+            {
+                Deviation = deviation,
+                Exclusion = deviation > limit.Value ? "Deviation" : null
+            };
+        })];
     }
 
     private static decimal[] Probabilities(SourceLine line)

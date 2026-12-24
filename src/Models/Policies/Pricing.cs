@@ -31,9 +31,11 @@ internal static class Pricing
 
         if (policy.Strategy == Strategy.Blend)
         {
-            return new(key, inputs, Blend(key, eligible, policy),
+            var blend = Blend(key, eligible, policy);
+            return new(key, inputs, blend.Prices,
                 [.. eligible.Select(line => line.Feed)],
-                "Weighted average of normalized probabilities from eligible feeds.");
+                "Weighted average of normalized probabilities from eligible feeds.",
+                Calculation: blend);
         }
 
         bool freshest = policy.Strategy == Strategy.Freshest;
@@ -42,16 +44,18 @@ internal static class Pricing
             : selected == inputs[0] ? "Highest priority feed meets all rules."
             : "Fallback to the next eligible feed in priority order.";
         var prices = selected.Quotes.Select(q => q.Odds).ToImmutableArray();
+        PriceCalculation? calculation = null;
         if (policy.MarginPercent is { } margin)
         {
             decimal sum = prices.Sum(p => 1 / p);
-            prices = [.. prices.Select(p => FormatPrice(sum * p, margin))];
+            calculation = Adjust([.. prices.Select(p => sum * p)], margin);
+            prices = calculation.Prices;
         }
         return new(key, inputs, prices,
-            [selected.Feed], reason);
+            [selected.Feed], reason, Calculation: calculation);
     }
 
-    private static ImmutableArray<decimal> Blend(MarketKey key,
+    private static PriceCalculation Blend(MarketKey key,
         IEnumerable<SourceLine> eligible, PricingRule policy)
     {
         var totals = new decimal[key.Size];
@@ -66,13 +70,16 @@ internal static class Pricing
             }
             weightSum += weight;
         }
-        return [.. totals.Select(p =>
-            FormatPrice(weightSum / p, policy.MarginPercent ?? 0))];
+        return Adjust([.. totals.Select(p => weightSum / p)], policy.MarginPercent ?? 0);
     }
 
-    private static decimal FormatPrice(decimal fairPrice, decimal margin) =>
-        Math.Max(MIN_PRICE, decimal.Round(fairPrice / (1 + margin / PERCENT),
-            PRICE_PRECISION));
+    private static PriceCalculation Adjust(ImmutableArray<decimal> fair, decimal margin)
+    {
+        decimal factor = 1 + margin / PERCENT;
+        var adjusted = fair.Select(p => p / factor).ToImmutableArray();
+        return new(fair, adjusted, [.. adjusted.Select(p =>
+            Math.Max(MIN_PRICE, decimal.Round(p, PRICE_PRECISION)))]);
+    }
 
     private const decimal PERCENT = 100;
     private const decimal MIN_PRICE = 1.01m;

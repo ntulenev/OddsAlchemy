@@ -55,7 +55,7 @@ export const topics = {
     ['Insufficient feeds', '#editor label:has([data-key="continueOnFailure"])',
       'Try next rule lets a later rule handle a shortage. Suspend withholds prices for that market. If the default rule has too few feeds, it always suspends.'],
     ['Preview and compare inputs', '.results .panel-heading',
-      'Live preview shows your draft for all three matches. Changes are relative to the published odds. Open Compare inputs on a match to see which providers were selected or excluded and why.'],
+      'Live preview shows your draft for all three matches. Changes are relative to the published odds. Choose Explain odds to freeze one match and follow the suppliers, rule checks and arithmetic for each outcome. Switch between Draft and Published or refresh the snapshot.'],
     ['Apply or discard', '.builder-bar .row',
       'Apply rules publishes the entire draft for this market to all viewers. Discard changes restores the published rules. You can visit other pages with a draft open, but reloading clears it.']
   ],
