@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using Models;
 
 namespace Transport;
@@ -42,7 +44,7 @@ public sealed record RuleDto(
     string Strategy,
     int MaxAgeMs,
     int MinQuality,
-    WeightDto[] Sources,
+    ImmutableArray<WeightDto> Sources,
     int MinSources,
     int MaxLatencyMs,
     decimal? MarginPercent,
@@ -57,10 +59,10 @@ public sealed record RuleDto(
     /// <param name="market">
     /// Market shared by the ordered rules.
     /// </param>
-    public Policy? ToDomain(Market market)
+    public PricingRule? ToDomain(Market market)
     {
         if (!Enum.TryParse<Strategy>(Strategy, out var method)
-            || method.ToString() != Strategy || Sources is null
+            || method.ToString() != Strategy || Sources.IsDefaultOrEmpty
             || Sources.Any(s => s is null))
         {
             return null;
@@ -89,7 +91,7 @@ public sealed record RuleDto(
     /// <param name="policy">
     /// Validated policy in a recipe.
     /// </param>
-    public static RuleDto FromDomain(Policy policy)
+    public static RuleDto FromDomain(PricingRule policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
         return new(policy.Strategy.ToString(), policy.MaxAgeMs, policy.MinQuality,

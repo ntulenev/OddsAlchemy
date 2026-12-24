@@ -68,7 +68,8 @@ public sealed class DemoApiTests
         Assert.Equal(initial.Feeds[1], board.Feeds[1]);
         using var reset = await client.PutAsJsonAsync("/api/profiles/reset", new { });
         reset.EnsureSuccessStatusCode();
-        Assert.Equal(initial.Feeds, (await WaitForSimulationAsync(client)).Feeds);
+        var restored = await WaitForSimulationAsync(client);
+        Assert.Equal<FeedDto>(initial.Feeds, restored.Feeds);
     }
 
     [Fact]

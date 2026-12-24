@@ -1,0 +1,30 @@
+using Abstractions;
+using Abstractions.Application;
+
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace OddsAlchemy.Tests;
+
+public sealed class CompositionTests
+{
+    [Fact]
+    public async Task WorkersAndRequestsShareOneSessionPerHostAsync()
+    {
+        await using var first = new WebApplicationFactory<Program>();
+        await using var second = new WebApplicationFactory<Program>();
+        using var request = first.Services.CreateScope();
+        var board = request.ServiceProvider.GetRequiredService<IBoardReader>();
+        var providers = request.ServiceProvider.GetRequiredService<IProviderService>();
+        var processor = first.Services.GetRequiredService<IFrameProcessor>();
+
+        var atlas = processor.Feeds[0];
+        Assert.True(providers.TryConfigure(atlas with { Paused = true }));
+        Assert.True(processor.Feeds[0].Paused);
+        Assert.True(board.Read(false).Feeds[0].Paused);
+        Assert.False(second.Services.GetRequiredService<IBoardReader>()
+            .Read(false).Feeds[0].Paused);
+        var rules = first.Services.GetRequiredService<IRuleService>();
+        Assert.NotNull(rules.Preview(board.Read(false).Policies[0]));
+    }
+}

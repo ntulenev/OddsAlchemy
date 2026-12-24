@@ -47,7 +47,7 @@ public sealed class MarketBook
     /// <param name="preMatch">
     /// Whether this fixture is still waiting for kickoff.
     /// </param>
-    public MarketState Evaluate(MarketKey key, Policy policy,
+    public MarketState Evaluate(MarketKey key, PricingRule policy,
         ImmutableArray<FeedProfile> feeds, DateTimeOffset now, bool preMatch = false)
     {
         ArgumentNullException.ThrowIfNull(policy);
@@ -67,7 +67,7 @@ public sealed class MarketBook
     }
 
     private static string? Exclude(FeedProfile feed, SourceWeight source,
-        ImmutableArray<Quote> quotes, MarketKey key, Policy policy, DateTimeOffset now,
+        ImmutableArray<Quote> quotes, MarketKey key, PricingRule policy, DateTimeOffset now,
         int maxAgeMs)
     {
         if (feed.Paused)

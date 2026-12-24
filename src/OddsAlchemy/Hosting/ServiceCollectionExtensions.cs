@@ -7,6 +7,7 @@ using Logic.Simulation;
 using Models;
 
 using OddsAlchemy.Realtime;
+using OddsAlchemy.Workers;
 
 namespace OddsAlchemy.Hosting;
 
@@ -37,12 +38,23 @@ internal static class ServiceCollectionExtensions
 
         _ = services.AddSignalR();
         _ = services.AddSingleton<IOddsEngine, OddsEngine>();
-        _ = services.AddSingleton<IDemo>(sp => sp.GetRequiredService<IOddsEngine>());
-        _ = services.AddSingleton<IFeedStream, FeedStream>();
+        _ = services.AddSingleton<IBoardReader>(Session);
+        _ = services.AddSingleton<IProviderService>(Session);
+        _ = services.AddSingleton<IRuleService>(Session);
+        _ = services.AddSingleton<IFrameProcessor>(Session);
+
+        _ = services.AddSingleton(TimeProvider.System);
+        _ = services.AddSingleton<IMatchSimulation>(sp =>
+            new MatchSimulation(sp.GetRequiredService<TimeProvider>().GetUtcNow(),
+                new Random()));
+        _ = services.AddSingleton<IFrameChannel, FrameChannel>();
         _ = services.AddHostedService<SyntheticOddsGenerator>();
         _ = services.AddHostedService<FeedSimulator>();
         _ = services.AddHostedService<BoardPublisher>();
     }
+
+    private static IOddsEngine Session(IServiceProvider provider) =>
+        provider.GetRequiredService<IOddsEngine>();
 
     private const string SECTION = "Simulation";
 }

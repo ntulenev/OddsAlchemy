@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using Models;
 
 namespace Transport;
@@ -29,9 +31,9 @@ namespace Transport;
 public sealed record LineDto(
     int Fixture,
     string Market,
-    InputDto[] Inputs,
-    decimal[] Prices,
-    int[] Selected,
+    ImmutableArray<InputDto> Inputs,
+    ImmutableArray<decimal> Prices,
+    ImmutableArray<int> Selected,
     string Reason,
     int RuleIndex)
 {
@@ -47,7 +49,7 @@ public sealed record LineDto(
         return new(market.Key.Fixture.Value, market.Key.Market.ToString(),
             [.. market.Inputs.Select(i => new InputDto(i.Feed.Value,
                 [.. i.Quotes.Select(TickDto.FromDomain)], i.Exclusion, i.MaxAgeMs))],
-            [.. market.Prices], [.. market.Selected.Select(s => s.Value)],
+            market.Prices, [.. market.Selected.Select(s => s.Value)],
             market.Reason, market.RuleIndex);
     }
 }

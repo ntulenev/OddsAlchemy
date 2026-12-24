@@ -1,0 +1,28 @@
+<Project>
+  <PropertyGroup Condition="'$(IsTestProject)' == 'true'">
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DocumentationFile />
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'BuildRules'">
+    <CompilerVisibleProperty Include="IsTestProject" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)tools/BuildRules/BuildRules.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false"
+                      PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="CheckLayerReferences" BeforeTargets="ResolveProjectReferences"
+          Condition="'$(MSBuildProjectName)' == 'Models'
+                  or '$(MSBuildProjectName)' == 'Abstractions'
+                  or '$(MSBuildProjectName)' == 'Transport'
+                  or '$(MSBuildProjectName)' == 'Logic'">
+    <Error Code="OA010"
+           Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false'
+                  and !('$(MSBuildProjectName)' != 'Models'
+                        and '%(ProjectReference.Filename)' == 'Models')
+                  and !('$(MSBuildProjectName)' == 'Logic'
+                        and '%(ProjectReference.Filename)' == 'Abstractions')"
+           Text="$(MSBuildProjectName) cannot reference %(ProjectReference.Filename)." />
+    <Error Code="OA010" Condition="'%(FrameworkReference.Identity)' == 'Microsoft.AspNetCore.App'"
+           Text="Only the web host can depend on ASP.NET Core." />
+  </Target>
+</Project>

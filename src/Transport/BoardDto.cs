@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using Models;
 
 namespace Transport;
@@ -44,16 +46,16 @@ namespace Transport;
 public sealed record BoardDto(
     long Revision,
     long At,
-    FixtureDto[] Fixtures,
+    ImmutableArray<FixtureDto> Fixtures,
     FixtureDto? Previous,
     long NextAppend,
     long ScheduledUntil,
-    string[] Leagues,
-    FeedDto[] Feeds,
-    RecipeDto[] Policies,
-    LineDto[] Markets,
-    ChangeDto[] Changes,
-    TickDto[] Recent)
+    ImmutableArray<string> Leagues,
+    ImmutableArray<FeedDto> Feeds,
+    ImmutableArray<RecipeDto> Policies,
+    ImmutableArray<LineDto> Markets,
+    ImmutableArray<ChangeDto> Changes,
+    ImmutableArray<TickDto> Recent)
 {
     /// <summary>
     /// Builds a detached browser response with explicit scalar identifiers.
@@ -70,7 +72,7 @@ public sealed record BoardDto(
                 ? FixtureDto.FromDomain(last, state.Time) : null,
             state.Window.NextAppend.ToUnixTimeMilliseconds(),
             state.Window.ScheduledUntil.ToUnixTimeMilliseconds(),
-            [.. MatchSchedule.Leagues],
+            MatchSchedule.Leagues,
             [.. state.Feeds.Select(f => new FeedDto(f.Id.Value, f.Name,
                 f.LatencyMs, f.IntervalMs, f.Quality, f.Partial, f.Paused,
                 f.PreMatchIntervalSeconds))],
@@ -79,7 +81,7 @@ public sealed record BoardDto(
             [.. state.Markets.Select(LineDto.FromDomain)],
             [.. state.Changes.Select(c => new ChangeDto(c.Key.Fixture.Value,
                 c.Key.Market.ToString(), c.Time.ToUnixTimeMilliseconds(),
-                [.. c.Prices], [.. c.Selected.Select(s => s.Value)]))],
+                c.Prices, [.. c.Selected.Select(s => s.Value)]))],
             [.. state.Recent.Select(TickDto.FromDomain)]);
     }
 

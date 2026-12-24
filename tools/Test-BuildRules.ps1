@@ -1,6 +1,6 @@
 param([string]$MSBuild)
 $ErrorActionPreference = 'Stop'
-$root = (Resolve-Path (Join-Path $PSScriptRoot '../src')).Path
+$root = (Resolve-Path -LiteralPath $PSScriptRoot).Path
 $name = 'RuleProbe' + [guid]::NewGuid().ToString('N')
 $directory = (New-Item -ItemType Directory -Path (Join-Path $root $name)).FullName
 $project = Join-Path $directory 'Probe.csproj'
@@ -24,7 +24,7 @@ try {
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <ProjectReference Include="../Abstractions/Abstractions.csproj" />
+    <ProjectReference Include="../../src/Abstractions/Abstractions.csproj" />
   </ItemGroup>
 </Project>
 "@
@@ -60,7 +60,7 @@ internal sealed class Sample
     private static string? Read(IConfiguration configuration) => configuration["Test"];
     private static void Configure(WebApplication app)
     {
-        _ = app.MapGet("/forbidden", (Abstractions.IFeedStream stream) => stream.ToString());
+        _ = app.MapGet("/forbidden", (Abstractions.IFrameChannel stream) => stream.ToString());
     }
     private sealed class Nested;
 }
@@ -68,9 +68,21 @@ internal sealed class Sample
     Invoke-ProbeBuild $false @('OA001','OA002','OA003','OA004','OA005','OA006','OA007','OA008','OA009')
     Set-Content -LiteralPath $source -Value 'internal interface IFirst { } internal interface ISecond { }'
     Invoke-ProbeBuild $true @('OA004')
+
+    $project = Join-Path $directory 'Logic.csproj'
+    Set-Content -LiteralPath $project -Value @"
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../src/Transport/Transport.csproj" />
+  </ItemGroup>
+</Project>
+"@
+    Invoke-ProbeBuild $false @('OA010: Logic cannot reference Transport')
 }
 finally {
     if ((Resolve-Path -LiteralPath $directory).Path -eq (Join-Path $root $name) -and $name -match '^RuleProbe[a-f0-9]{32}$') {
         Remove-Item -LiteralPath $directory -Recurse -Force
     }
 }
+
+exit 0

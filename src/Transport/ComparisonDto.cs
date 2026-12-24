@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Transport;
 
 /// <summary>
@@ -11,4 +13,4 @@ namespace Transport;
 /// </param>
 public sealed record ComparisonDto(
     LineDto Draft,
-    decimal[] Published);
+    ImmutableArray<decimal> Published);

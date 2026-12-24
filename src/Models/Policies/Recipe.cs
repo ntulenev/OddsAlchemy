@@ -13,7 +13,7 @@ namespace Models;
 /// </param>
 public sealed record Recipe(
     Market Market,
-    ImmutableArray<Policy> Rules)
+    ImmutableArray<PricingRule> Rules)
 {
     /// <summary>
     /// Checks all branches before the recipe can become active.

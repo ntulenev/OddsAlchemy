@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 namespace Transport;
 
 /// <summary>
@@ -17,6 +19,6 @@ namespace Transport;
 /// </param>
 public sealed record InputDto(
     int Id,
-    TickDto[] Quotes,
+    ImmutableArray<TickDto> Quotes,
     string? Exclusion,
     int? MaxAgeMs);

@@ -22,9 +22,14 @@ internal static class MatchScenario
     /// <param name="quality">
     /// Source score controlling its independent pricing error.
     /// </param>
+    /// <param name="random">
+    /// Session random source for repeatable price variation.
+    /// </param>
     internal static decimal[] Prices(Fixture fixture, Market market,
-        DateTimeOffset time, int quality)
+        DateTimeOffset time, int quality, Random random)
     {
+        ArgumentNullException.ThrowIfNull(fixture);
+        ArgumentNullException.ThrowIfNull(random);
         var elapsed = time - fixture.Kickoff;
         var score = fixture.ScoreAt(time);
         if (market == Market.Total25 && score.TotalDecided)
@@ -59,12 +64,12 @@ internal static class MatchScenario
             probabilities = [over, 1 - over];
         }
         double noise = (FeedProfile.MAX_QUALITY - quality) * NOISE_PER_POINT;
-        return [.. probabilities.Select(p => Price(p, noise))];
+        return [.. probabilities.Select(p => Price(p, noise, random))];
     }
 
-    private static decimal Price(double probability, double noise)
+    private static decimal Price(double probability, double noise, Random random)
     {
-        double uncertainty = (Random.Shared.NextDouble() - MIDPOINT) * noise;
+        double uncertainty = (random.NextDouble() - MIDPOINT) * noise;
         double raw = 1 / (Math.Max(PROBABILITY_FLOOR, probability) * MARGIN);
         return decimal.Round((decimal)Math.Max(MIN_PRICE, raw + uncertainty),
             DECIMAL_PLACES);

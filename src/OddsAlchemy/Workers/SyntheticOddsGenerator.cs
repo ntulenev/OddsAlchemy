@@ -1,14 +1,11 @@
 using Abstractions;
 
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
-
-namespace Logic;
+namespace OddsAlchemy.Workers;
 
 /// <summary>
 /// Serializes arrivals and expiry ticks through the pricing engine.
 /// </summary>
-public sealed class SyntheticOddsGenerator : BackgroundService
+internal sealed class SyntheticOddsGenerator : BackgroundService
 {
     /// <summary>
     /// Wires the single pricing consumer to the simulator.
@@ -22,7 +19,7 @@ public sealed class SyntheticOddsGenerator : BackgroundService
     /// <param name="logger">
     /// Configured host diagnostics.
     /// </param>
-    public SyntheticOddsGenerator(IOddsEngine engine, IFeedStream stream,
+    public SyntheticOddsGenerator(IFrameProcessor engine, IFrameChannel stream,
         ILogger<SyntheticOddsGenerator> logger)
     {
         ArgumentNullException.ThrowIfNull(logger);
@@ -44,7 +41,7 @@ public sealed class SyntheticOddsGenerator : BackgroundService
         }
     }
 
-    private readonly IOddsEngine _engine;
-    private readonly IFeedStream _stream;
+    private readonly IFrameProcessor _engine;
+    private readonly IFrameChannel _stream;
     private readonly ILogger<SyntheticOddsGenerator> _logger;
 }

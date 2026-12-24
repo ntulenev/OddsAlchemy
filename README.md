@@ -43,7 +43,15 @@ Each market supports up to 12 ordered steps including the default. Live filters 
 
 ## Implementation and verification
 
-`Models` owns the match schedule, quotes and pricing rules. `Abstractions` defines the application and stream contracts. `Logic` coordinates a bounded channel and two background services. `Transport` maps immutable snapshots to wire records. `OddsAlchemy` hosts Minimal APIs, SignalR and the bundled client. Three minutes of output changes and 15 accepted ticks per input are retained. The hub sends current state and overlapping recent changes twice per second.
+The solution groups production code under `src`, one test project per tested layer under `tests`, and the shared Roslyn analyzer under `tools`.
+
+- `Models` owns the match schedule, quotes and pricing rules. It has no project dependencies.
+- `Abstractions` defines separate contracts for reading the board, editing providers, managing rules, and processing simulation frames.
+- `Logic` coordinates a single in-memory session and generates match frames. Supplying the same start time, random seed, profiles and ticks reproduces a simulation.
+- `Transport` translates the domain model to and from the HTTP and SignalR formats.
+- `OddsAlchemy` composes the services and owns the clock, bounded channel, background workers, HTTP endpoints, SignalR hub and bundled client.
+
+Three minutes of output changes and 15 accepted ticks per input are retained. The hub sends current state and overlapping recent changes twice per second.
 
 ```sh
 dotnet test OddsAlchemy.slnx

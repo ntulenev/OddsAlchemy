@@ -41,7 +41,7 @@ namespace Models;
 /// <param name="PreMatchMaxAgeMs">
 /// Pre-match age limit, or null to allow one full update cycle plus delivery time.
 /// </param>
-public sealed record Policy(
+public sealed record PricingRule(
     Market Market,
     Strategy Strategy,
     int MaxAgeMs,
@@ -107,7 +107,7 @@ public sealed record Policy(
     /// <param name="feeds">
     /// Available providers in default preference order.
     /// </param>
-    public static Policy Create(Market market, ImmutableArray<FeedProfile> feeds)
+    public static PricingRule Create(Market market, ImmutableArray<FeedProfile> feeds)
     {
         bool priority = market == Market.Winner;
         return new(market, priority ? Strategy.Priority : Strategy.Blend,

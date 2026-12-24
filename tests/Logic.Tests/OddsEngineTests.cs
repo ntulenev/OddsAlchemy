@@ -1,12 +1,10 @@
 using System.Collections.Immutable;
 
-using Logic;
-
 using Microsoft.Extensions.Options;
 
 using Models;
 
-namespace OddsAlchemy.Tests;
+namespace Logic.Tests;
 
 public sealed class OddsEngineTests
 {
@@ -132,7 +130,7 @@ public sealed class OddsEngineTests
         Assert.Empty(line.Prices);
     }
 
-    private static bool Apply(OddsEngine engine, Policy policy) =>
+    private static bool Apply(OddsEngine engine, PricingRule policy) =>
         engine.TryApply(new(policy.Market, [policy]));
 
     private static OddsEngine CreateEngine()
@@ -162,5 +160,5 @@ public sealed class OddsEngineTests
     private static readonly ImmutableArray<FeedProfile> _feeds =
         [FeedProfile.Create(new(1)), FeedProfile.Create(new(2)),
             FeedProfile.Create(new(3))];
-    private static readonly Policy _policy = Policy.Create(Market.Winner, _feeds);
+    private static readonly PricingRule _policy = PricingRule.Create(Market.Winner, _feeds);
 }
