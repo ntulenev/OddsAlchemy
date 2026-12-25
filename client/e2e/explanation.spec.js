@@ -50,7 +50,7 @@ test('explain a suspended draft and a two-outcome market on mobile', async ({ pa
   await expect(panel.locator('.explain-result')).toContainText('Suspended');
   await expect(panel.locator('.verdict')).toHaveText(Array(3).fill('Low quality'));
   await panel.getByRole('button', { name: 'Close explanation' }).click();
-  await page.getByLabel('Rule market').selectOption('Total25');
+  await page.getByRole('button', { name: 'Total goals · 2.5' }).click();
   await expect(page.locator('#preview .predictions b')).toHaveCount(6);
   await explain.click();
   await panel.getByRole('button', { name: /Under/ }).click();

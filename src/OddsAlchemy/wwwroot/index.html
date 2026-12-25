@@ -34,6 +34,18 @@
         <h1 id="page-title">Rule Builder</h1>
         <span class="demo"><i data-icon="FlaskConical"></i>Demo<span id="version" title="Running server version"></span></span>
       </div>
+      <div class="builder-bar">
+        <div class="segments" role="group" id="rule-market" aria-label="Rule market">
+          <button type="button" data-market="Winner" aria-label="Match winner · 1X2"><span>Match winner · </span>1X2</button>
+          <button type="button" data-market="Total25" aria-label="Total goals · 2.5"><span>Total goals · </span>2.5</button>
+        </div>
+        <span id="draft-status" role="status"></span>
+        <div class="row">
+          <button type="button" id="show-preview" class="mobile-jump"><i data-icon="Activity"></i>Preview</button>
+          <button type="button" id="discard" aria-label="Discard changes" title="Discard changes"><i data-icon="RotateCcw"></i><span>Discard</span></button>
+          <button type="submit" form="rules" class="primary" id="apply" title="Apply rules (Ctrl or ⌘ + Enter)" aria-keyshortcuts="Control+Enter Meta+Enter"><i data-icon="Check"></i>Apply rules</button>
+        </div>
+      </div>
       <div class="actions">
         <button id="freeze" hidden></button>
         <a href="#/builder" class="button primary" id="edit" hidden><i data-icon="SlidersHorizontal"></i>Edit rules</a>
@@ -104,32 +116,24 @@
     </section>
     <section id="builder" hidden>
       <form id="rules">
-        <div class="builder-bar">
-          <select id="rule-market" aria-label="Rule market"><option value="Winner">Match winner · 1X2</option><option value="Total25">Total goals · 2.5</option></select>
-          <span id="draft-status"></span>
-          <div class="row"><button type="button" id="discard">Discard changes</button>
-            <button type="submit" class="primary"><i data-icon="Check"></i>Apply rules</button></div>
-        </div>
         <div class="studio">
-          <div class="rule-nav">
-            <section class="panel">
+          <div class="rule-nav panel">
+            <section class="rule-list">
               <div class="panel-heading"><h2>Rule order</h2><button type="button" id="add"><i data-icon="Plus"></i>Add rule</button></div>
-              <p>Rules run in order until one publishes or suspends.</p>
               <div id="steps"></div>
             </section>
-            <section class="panel templates">
-              <h2><i data-icon="WandSparkles"></i>Presets</h2>
-              <p>Load a starting point into the draft.</p>
-              <button type="button" data-preset="phase"><i data-icon="Split"></i><span>Live + pre-match<small>Fresh live odds, blended pre-match</small></span></button>
-              <button type="button" data-preset="late"><i data-icon="Timer"></i><span>Late game<small>Tighten rules after 70 minutes</small></span></button>
-              <button type="button" data-preset="quality"><i data-icon="ShieldCheck"></i><span>Quality first<small>Require two high-quality feeds</small></span></button>
+            <section class="templates">
+              <h2>Presets</h2>
+              <button type="button" data-preset="phase"><i data-icon="Split"></i><span>Live + pre-match<small>Fresh live, blended pre-match</small></span></button>
+              <button type="button" data-preset="late"><i data-icon="Timer"></i><span>Late game<small>From minute 70</small></span></button>
+              <button type="button" data-preset="quality"><i data-icon="ShieldCheck"></i><span>Quality first<small>Quality 90 or higher</small></span></button>
             </section>
           </div>
-          <div class="panel" id="editor"></div>
-          <aside class="panel results">
-            <div class="panel-heading"><h2><i data-icon="Activity"></i>Live preview</h2><span id="preview-count"></span></div>
+          <div class="panel" id="editor" tabindex="-1"></div>
+          <aside class="panel results" tabindex="-1">
+            <div class="panel-heading"><h2><i data-icon="Activity"></i>Live preview</h2><span id="preview-count"></span><button type="button" class="mobile-jump" id="back-to-rule"><i data-icon="ArrowUp"></i>Edit</button></div>
             <div id="preview"></div>
-            <a class="text-link" href="#/output">View synthetic odds<i data-icon="ArrowUpRight"></i></a>
+            <div class="preview-foot"><span>Changes vs published</span><a class="text-link" href="#/output">Synthetic odds<i data-icon="ArrowUpRight"></i></a></div>
           </aside>
         </div>
       </form>

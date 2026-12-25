@@ -63,12 +63,70 @@ test('draft rules preview suspensions, validate weights and apply without restar
   await page.getByRole('button', { name: 'Apply rules' }).click();
   await expect(page.locator('#reason')).toContainText('Beacon selected');
   await page.getByRole('link', { name: 'Rule Builder' }).click();
-  await page.getByLabel('Priority').check();
   await page.getByLabel('Atlas weight').fill('60');
   await page.getByLabel('Cascade weight').fill('10');
   await page.getByLabel('Beacon weight').fill('30');
+  await page.getByLabel('Priority').check();
   await page.getByRole('button', { name: 'Apply rules' }).click();
   await expect(page.locator('#reason')).toContainText('Atlas selected');
+});
+
+test('priority hides weights and a provider can move straight to the top', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  await expect(page.getByLabel('Atlas weight')).toHaveCount(0);
+  await expect(page.getByLabel('Target margin (%)')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#preview article').last()).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Move Cascade to top' }).click();
+  await expect(page.locator('#order .order-row').first()).toContainText('Cascade');
+  await expect(page.locator('#preview article').last()).toContainText('Priority · Cascade');
+  await page.getByLabel('Minimum quality').press('Control+Enter');
+  await expect(page.locator('#output')).toBeVisible();
+  await expect(page.locator('#reason')).toContainText('Cascade selected');
+});
+
+test('blend shares follow enabled weights and switching markets keeps the selected draft step', async ({ page }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  await page.locator('[data-preset="phase"]').click();
+  const match = page.locator('#preview article').last();
+  await match.getByRole('button', { name: 'Rule 2' }).click();
+  await expect(page.locator('#editor h2')).toHaveText('Rule 2');
+  const shares = page.locator('#order .share');
+  await expect(shares).toHaveText(['60%', '30%', '10%']);
+  const atlas = page.getByLabel('Enable Atlas');
+  await atlas.uncheck();
+  await expect(shares).toHaveText(['0%', '75%', '25%']);
+  await atlas.check();
+  await expect(page.getByLabel('Atlas weight')).toHaveValue('60');
+  await page.getByText('Timing limits').click();
+  await page.getByLabel('Pre-match max age (ms)').fill('35000');
+  await page.getByRole('button', { name: 'Equal', exact: true }).click();
+  await expect(page.getByLabel('Pre-match max age (ms)')).toBeVisible();
+  await expect(shares).toHaveText(['33.3%', '33.3%', '33.3%']);
+  await page.getByRole('button', { name: 'Total goals · 2.5' }).click();
+  await expect(page.locator('#preview .predictions b')).toHaveCount(6);
+  await page.getByRole('link', { name: 'Input Odds', exact: true }).click();
+  await expect(page.getByLabel('Input market')).toHaveValue('Total25');
+  await page.getByRole('link', { name: 'Rule Builder', exact: true }).click();
+  await page.getByRole('button', { name: 'Match winner · 1X2' }).click();
+  await expect(page.locator('#editor h2')).toHaveText('Rule 2');
+  await expect(page.locator('#timing summary')).toContainText('35 s');
+  await expect(shares).toHaveText(['33.3%', '33.3%', '33.3%']);
+});
+
+test('mobile actions jump between the preview and the matching rule', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  await page.getByRole('button', { name: 'Add rule' }).click();
+  await expect(page.getByLabel('Match phase')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Apply rules' })).toBeInViewport({ ratio: 1 });
+  await page.getByRole('button', { name: 'Preview', exact: true }).click();
+  const match = page.locator('#preview article').first();
+  await expect(match).toBeInViewport({ ratio: 1 });
+  await page.locator('#preview article').last().getByRole('button', { name: 'Default' }).click();
+  await expect(page.locator('#editor h2')).toHaveText('Default rule');
+  await expect(page.locator('#editor h2')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#draft-status')).toContainText('Unpublished draft');
 });
 
 test('the builder follows another viewer’s rules while protecting a local draft', async ({ page, context }) => {
