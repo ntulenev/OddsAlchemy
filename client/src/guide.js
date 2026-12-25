@@ -17,7 +17,7 @@ export function claimFirstVisit(window) {
   }
 }
 
-export function createGuide({ document, window, links }) {
+export function createGuide({ document, window, links, builder }) {
   const $ = selector => document.querySelector(selector);
   const companion = $('#companion');
   const panel = $('#guide');
@@ -32,6 +32,7 @@ export function createGuide({ document, window, links }) {
   }).catch(() => { /* Leave the original portrait visible if the sheet fails to load. */ });
 
   const topic = $('#guide-topic');
+  const use = $('#guide-use');
   const back = $('#guide-back');
   const next = $('#guide-next');
   const dialog = $('#explanation');
@@ -61,6 +62,7 @@ export function createGuide({ document, window, links }) {
   const intro = steps.findIndex(step => step.selector === firstMatch);
   const firstDetail = steps.findIndex(step => step.inside);
   const lastDetail = steps.findLastIndex(step => step.inside);
+  const afterMethods = steps.findLastIndex(step => step.method) + 1;
 
   // A modal makes its siblings inert. Move the same guide into the dialog for this part.
   function dock(inDialog) {
@@ -81,6 +83,12 @@ export function createGuide({ document, window, links }) {
   function pointToControl() {
     if (panel.hidden || steps[index].route !== page) return;
     const step = steps[index];
+    if (expanded && !expanded.contains($(step.selector))) {
+      expanded.open = false;
+      expanded = null;
+    }
+    if (page === 'builder') builder.showMethod(step.method);
+    use.hidden = !step.method;
     const trigger = $(firstMatch);
     if (step.inside && !dialog.open && trigger && !trigger.disabled) trigger.click();
     const waiting = step.inside && !dialog.open;
@@ -95,18 +103,15 @@ export function createGuide({ document, window, links }) {
       columns = highlightColumns(target, step.columns);
       target = columns.marker;
     }
-    const method = target?.closest('.strategies')?.querySelector('label:has(:checked)');
+    const method = step.method || target?.matches('.strategies')
+      ? $('.strategies label:has(:checked)').textContent.trim() : null;
     const context = inDialog ? 'Odds explained' : $('#page-title').textContent;
-    $('#guide-page').textContent = context + (method ? ' · Using ' + method.textContent.trim() : '');
+    $('#guide-page').textContent = step.method ? 'Preview · ' + method : context + (method ? ' · Using ' + method : '');
     luna.dataset.pose = needsPreview || target?.matches('.explain-result.stopped') ? 'think' : step.pose;
     const text = needsPreview
       ? 'I need a valid preview for this step. Check the draft settings or wait for prices to arrive.'
       : target?.dataset.guideText ?? step.text;
     if ($('#guide-text').textContent !== text) $('#guide-text').textContent = text;
-    if (expanded && !expanded.contains(target)) {
-      expanded.open = false;
-      expanded = null;
-    }
     const details = target?.closest('details');
     if (details && !details.open) {
       details.open = true;
@@ -118,7 +123,9 @@ export function createGuide({ document, window, links }) {
     const room = inDialog ? $('.explain-scroll').clientHeight : panel.getBoundingClientRect().top;
     const tall = target?.offsetHeight > room - 24;
     if (tall) $('#guide-page').textContent += ' · Scroll for more ↓';
-    target?.scrollIntoView({ block: tall ? 'start' : 'nearest', inline: 'nearest' });
+    const controls = step.method && target?.closest('#providers-order');
+    const region = controls && controls.offsetHeight < room - 50 ? controls : target;
+    region?.scrollIntoView({ block: tall ? 'start' : 'nearest', inline: 'nearest' });
   }
 
   function show() {
@@ -153,6 +160,7 @@ export function createGuide({ document, window, links }) {
     if (expanded) expanded.open = false;
     expanded = null;
     panel.hidden = true;
+    if (page === 'builder') builder.showMethod();
     dock(false);
     standalone = false;
     document.documentElement.style.removeProperty('--guide-space');
@@ -184,18 +192,22 @@ export function createGuide({ document, window, links }) {
     topic.focus({ preventScroll: true });
   }
 
-  // Following the tour never changes the draft. If the user tries a method,
-  // keep the explanation on the option they picked without stealing focus.
-  $('#editor').addEventListener('change', event => {
-    if (panel.hidden || !highlighted?.closest('.strategies') || event.target.name !== 'strategy') return;
-    const label = event.target.closest('label');
-    const chosen = steps.findIndex(step => step.selector.startsWith('.strategies ') && label.matches(step.selector));
+  // Intercept tab choices before the normal editor writes them to the draft.
+  $('#editor').addEventListener('input', event => {
+    if (panel.hidden || event.target.name !== 'strategy') return;
+    if (!steps[index].method && !highlighted?.matches('.strategies')) return;
+    const chosen = steps.findIndex(step => step.method === event.target.value);
     if (chosen >= 0) {
+      event.stopPropagation();
       index = chosen;
       show();
+      $('.strategies input:checked').focus({ preventScroll: true });
     }
-  });
+  }, { capture: true });
 
+  use.onclick = () => {
+    if (builder.keepMethod()) move(afterMethods);
+  };
   companion.onclick = open;
   help.onclick = () => {
     if (!panel.hidden) {

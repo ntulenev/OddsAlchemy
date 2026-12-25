@@ -65,6 +65,11 @@ body { padding-bottom: var(--guide-space, 0); }
 .guide-head .luna { width: 88px; margin: -6px -4px -6px -8px; }
 .guide-head strong { font-size: 16px; }
 .guide-head small { display: block; color: var(--accent); font-weight: 540; }
+#guide-use {
+  color: var(--accent); background: #192b40; border: 1px solid #599c9e; border-radius: 6px;
+  padding: 2px 9px; height: 28px; margin-top: 5px; font-size: 12px;
+}
+#guide-use:hover { background: #28415a; }
 #guide-close { margin-left: auto; align-self: flex-start; }
 #guide-topic { width: 100%; margin-top: 12px; font-weight: 600; color: var(--gold); }
 #guide-text { margin: 12px 0 16px; font-size: 13px; line-height: 1.6; color: #efe7ff; }
@@ -89,6 +94,12 @@ body { padding-bottom: var(--guide-space, 0); }
   background: #3a304a;
 }
 .strategies:has(.guide-target), .strategies.guide-target { gap: 6px; }
+#order .guide-target, #providers-order .weight-tools .guide-target {
+  outline: 2px solid var(--gold); outline-offset: 2px; border-radius: 5px;
+}
+#order .share.guide-target { padding: 3px; }
+#mix.guide-target { height: 12px; }
+#order input[type=range].guide-target { background: #171933; }
 .strategies:is(.guide-target, :has(.guide-target)) label:has(:checked) svg { display: none; }
 .strategies:is(.guide-target, :has(.guide-target)) label:has(:checked)::before {
   content: ''; width: 6px; height: 11px; flex: none; margin: -3px 2px 0;

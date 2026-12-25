@@ -74,29 +74,102 @@ for (const [width, height] of [[1366, 768], [375, 812], [320, 568]]) {
   });
 }
 
-test('Luna explains each method independently and follows an explicit choice', async ({ page }) => {
+test('Luna opens each method and points at its own controls in both directions', async ({ page }) => {
   await page.goto('/#/builder');
   const topic = page.getByLabel('Guide topic');
   await topic.selectOption({ label: 'Selection method' });
-  for (const [method, explanation] of [
-    ['Priority', 'first eligible provider'], ['Freshest', 'oldest quote'], ['Weighted blend', '75% and 25%']
-  ]) {
+  await page.getByLabel('Weighted blend', { exact: true }).check();
+  await expect(page.locator('#guide-page')).toHaveText('Preview · Weighted blend');
+  await topic.selectOption({ label: 'Selection method' });
+  await expect(page.getByLabel('Priority', { exact: true })).toBeChecked();
+  const targets = [
+    ['Priority', ['#order', '#order label']],
+    ['Freshest', ['#order', '#timing .criteria']],
+    ['Weighted blend', ['[data-key="slider"]', '[data-key="weight"]', '.share', '#mix',
+      '[data-action="equal"]', '[data-action="quality"]']]
+  ];
+  for (const [method, controls] of targets) {
     await page.locator('#guide-next').click();
     await expect(page.locator('.strategies .guide-target')).toHaveText(method);
-    await expect(page.locator('#guide-text')).toContainText(explanation);
-    await expect(page.locator('#guide-page')).toContainText('Using Priority');
-    await expect(page.getByLabel('Priority', { exact: true })).toBeChecked();
-    await expect(page.locator('#draft-status')).toHaveText('Published rules');
+    await expect(page.locator('#guide-page')).toContainText('Preview · ' + method);
+    await expect(page.getByLabel(method, { exact: true })).toBeChecked();
+    await expect(page.locator('#draft-status')).toHaveText('Luna preview');
+    await expect(page.locator('#apply')).toBeDisabled();
+    await expect(page.locator('#preview article').first().locator('.source-route')).toContainText(method);
+    for (const selector of controls) {
+      await page.locator('#guide-next').click();
+      await expect(page.locator(selector + '.guide-target')).toBeVisible();
+      await expect(page.getByLabel(method, { exact: true })).toBeChecked();
+    }
   }
+  await page.locator('#guide-next').click();
+  await expect(page.locator('#draft-status')).toHaveText('Published rules');
+  await expect(page.getByLabel('Priority', { exact: true })).toBeChecked();
+  await page.locator('#guide-back').click();
+  await expect(page.getByLabel('Weighted blend', { exact: true })).toBeChecked();
+  await expect(page.locator('.guide-target')).toHaveText('By quality');
 
   await page.getByLabel('Freshest', { exact: true }).check();
   await expect(page.locator('#guide-topic option:checked')).toHaveText('Freshest');
   await expect(page.locator('.guide-target')).toHaveText('Freshest');
-  await expect(page.locator('#guide-page')).toContainText('Using Freshest');
-  await topic.selectOption({ label: 'Feed order and weights' });
+  await expect(page.locator('#order')).toHaveClass(/ordered/);
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Priority', { exact: true })).toBeChecked();
+  await expect(page.locator('#timing')).not.toHaveAttribute('open');
+});
+
+test('method examples preserve unsaved edits and isolate order, weights and timing', async ({ page }) => {
+  await page.goto('/#/builder');
+  const topic = page.getByLabel('Guide topic');
+  await page.getByLabel('Target margin (%)').fill('4');
+  await topic.selectOption({ label: 'Priority · Provider order' });
+  await expect(page.locator('#add')).toBeDisabled();
+  await expect(page.locator('[data-preset="phase"]')).toBeDisabled();
+  await page.getByRole('button', { name: 'Move Cascade to top' }).click();
+  await expect(page.locator('#order .order-row').first()).toContainText('Cascade');
+  await topic.selectOption({ label: 'Freshest · Age limits' });
+  await page.getByLabel('Live max age (ms)').fill('650');
+  await topic.selectOption({ label: 'Blend · Exact weights' });
+  await page.getByLabel('Atlas weight').fill('73');
+  await topic.selectOption({ label: 'Priority · Provider order' });
+  await expect(page.locator('#order .order-row').first()).toContainText('Cascade');
+  await topic.selectOption({ label: 'Weighted blend' });
+  await expect(page.getByLabel('Atlas weight')).toHaveValue('73');
+  await expect(page.locator('#order .order-row').first()).toContainText('Atlas');
+  await page.getByLabel('Atlas weight').press('Control+Enter');
+  await expect(page.locator('#draft-status')).toHaveText('Luna preview');
+  await page.locator('#guide-close').click();
+  await expect(page.locator('#draft-status')).toHaveText('Unpublished draft');
+  await expect(page.getByLabel('Target margin (%)')).toHaveValue('4');
+  await expect(page.locator('#add')).toBeEnabled();
+  await expect(page.locator('[data-preset="phase"]')).toBeEnabled();
+  await expect(page.getByLabel('Priority', { exact: true })).toBeChecked();
+  await expect(page.locator('#order .order-row').first()).toContainText('Atlas');
+  await expect(page.getByLabel('Live max age (ms)')).toHaveValue('2500');
   await page.getByLabel('Weighted blend', { exact: true }).check();
-  await expect(page.locator('#order')).toHaveClass(/guide-target/);
+  await expect(page.getByLabel('Atlas weight')).not.toHaveValue('73');
+});
+
+test('Use in draft keeps only the chosen example without publishing it', async ({ page, request }) => {
+  await page.goto('/#/builder');
+  const topic = page.getByLabel('Guide topic');
+  await topic.selectOption({ label: 'Blend · Equal' });
+  await page.getByRole('button', { name: 'Equal', exact: true }).click();
+  await expect(page.locator('#order .share')).toHaveText(Array(3).fill('33.3%'));
+  await page.locator('#guide-next').click();
+  await page.getByRole('button', { name: 'By quality' }).click();
+  await expect(page.getByLabel('Atlas weight')).toHaveValue('98');
+  await page.getByLabel('Beacon weight').fill('0');
+  await page.getByRole('button', { name: 'Use in draft' }).click();
+  await expect(page.locator('#guide-topic option:checked')).toHaveText('Feed order and weights');
   await expect(page.locator('#guide-text')).toContainText('slider');
+  await expect(page.getByLabel('Weighted blend', { exact: true })).toBeChecked();
+  await expect(page.getByLabel('Beacon weight')).toHaveValue('0');
+  await expect(page.locator('#draft-status')).toHaveText('Unpublished draft');
+  await expect(page.locator('#apply')).toBeEnabled();
+  const board = await (await request.get('/api/board')).json();
+  expect(board.policies[0].rules[0].strategy).toBe('Priority');
+
   await topic.selectOption({ label: 'Match conditions' });
   await expect(page.locator('#add')).toHaveClass(/guide-target/);
   await page.locator('#add').click();
