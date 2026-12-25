@@ -2,13 +2,13 @@ import {
   createElement, ChartSpline, Radio, Workflow, SlidersHorizontal, GitFork, ArrowUpRight,
   Search, Check, ChevronDown, ChevronRight, Pause, Play, Activity, FlaskConical, ArrowUp, X,
   ArrowDown, CircleCheck, CircleAlert, Plus, Timer, RotateCcw, ArrowUpToLine, ListOrdered, Blend,
-  Split, ShieldCheck, Copy, Trash2, ChevronUp, Layers
+  GripVertical, LockKeyhole, ArrowRight, Split, ShieldCheck, Copy, Trash2, ChevronUp, Layers
 } from 'lucide';
 
 const icons = { ChartSpline, Radio, Workflow, SlidersHorizontal, GitFork, ArrowUpRight,
   Search, Check, ChevronDown, ChevronRight, Pause, Play, Activity, FlaskConical, ArrowUp, X,
   ArrowDown, CircleCheck, CircleAlert, Plus, Timer, RotateCcw, ArrowUpToLine, ListOrdered, Blend,
-  Split, ShieldCheck, Copy, Trash2, ChevronUp, Layers };
+  GripVertical, LockKeyhole, ArrowRight, Split, ShieldCheck, Copy, Trash2, ChevronUp, Layers };
 
 export const icon = (name, size = 17) => createElement(icons[name], {
   width: size, height: size, 'stroke-width': 1.8, 'aria-hidden': 'true'
