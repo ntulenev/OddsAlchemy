@@ -21,6 +21,53 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
   let index;
   let published;
   let saving;
+  let tourMethod;
+  let sampleOf;
+  const samples = new Map();
+
+  // Every example starts from this rule, including any unpublished edits.
+  // Keep the examples independent until the user explicitly adopts one.
+  function displayedRule() {
+    const rule = recipe.rules[index];
+    if (!tourMethod) return rule;
+    if (sampleOf !== rule) {
+      sampleOf = rule;
+      samples.clear();
+    }
+    if (!samples.has(tourMethod)) {
+      samples.set(tourMethod, { ...structuredClone(rule), strategy: tourMethod });
+    }
+    return samples.get(tourMethod);
+  }
+
+  function displayedRecipe() {
+    return tourMethod ? { ...recipe, rules: recipe.rules.with(index, displayedRule()) } : recipe;
+  }
+
+  function endExamples() {
+    tourMethod = undefined;
+    sampleOf = undefined;
+    samples.clear();
+  }
+
+  function showMethod(method) {
+    if (tourMethod === method) return;
+    if (method) tourMethod = method;
+    else endExamples();
+    edit(index, true);
+  }
+
+  function keepMethod() {
+    if (!tourMethod || !$('#rules').reportValidity()) return false;
+    const error = validation(displayedRecipe().rules);
+    if (error) {
+      notify(error, true);
+      return false;
+    }
+    recipe.rules[index] = displayedRule();
+    showMethod();
+    return true;
+  }
 
   function open(market, discard = false) {
     if (discard) drafts.delete(market);
@@ -41,7 +88,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
     if (rulesChanged && !drafts.has(recipe.market) && saving !== recipe) return open(recipe.market);
     published = current;
     if (rulesChanged || fixturesChanged) refresh();
-    else updateProviders($, recipe.rules[index], getData().feeds);
+    else updateProviders($, displayedRule(), getData().feeds);
   }
 
   function showRule(i, preserveLimits) {
@@ -49,8 +96,11 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
     const expanded = preserveLimits ? [...$('#editor').querySelectorAll('details[open]')] : [];
     index = i;
     positions.set(recipe.market, i);
-    $('#editor').innerHTML = editor(recipe.rules, index, getData(), limit);
+    $('#editor').innerHTML = editor(displayedRecipe().rules, index, getData(), limit);
     for (const item of expanded) $('#' + item.id).open = true;
+    if (tourMethod) {
+      for (const action of $('#editor .panel-heading').querySelectorAll('button')) action.disabled = true;
+    }
   }
 
   function edit(i, preserveLimits = false) {
@@ -73,16 +123,19 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
     if (i !== index) {
       // Selecting a step leaves the draft unchanged and its live preview usable.
       showRule(i);
-      updateFields();
-      for (const step of $('#steps').children) step.setAttribute('aria-pressed', +step.dataset.index === i);
-      flow.update();
+      if (tourMethod) refresh();
+      else {
+        updateFields();
+        for (const step of $('#steps').children) step.setAttribute('aria-pressed', +step.dataset.index === i);
+        flow.update();
+      }
     }
     jumpTo('#editor');
   }
 
   function move(kind, from, to) {
     const rule = kind === 'rule';
-    const items = rule ? recipe.rules : recipe.rules[index].sources;
+    const items = rule ? recipe.rules : displayedRule().sources;
     const count = items.length - (rule ? 1 : 0);
     if (from === to || from < 0 || from >= count || to < 0 || to >= count || !$('#rules').reportValidity()) return;
     const [item] = items.splice(from, 1);
@@ -96,25 +149,30 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
   }
 
   function updateFields() {
-    updateProviders($, recipe.rules[index], getData().feeds);
-    updateLimits($, recipe.rules[index]);
+    const rule = displayedRule();
+    updateProviders($, rule, getData().feeds);
+    updateLimits($, rule);
   }
 
   function refresh() {
+    const display = displayedRecipe();
+    const sampling = display !== recipe;
     const changed = published !== recipeKey(recipe);
     if (changed) drafts.set(recipe.market, recipe);
     else drafts.delete(recipe.market);
     updateFields();
-    $('#discard').disabled = !changed;
-    $('#apply').disabled = !changed || Boolean(saving);
-    $('#draft-status').textContent = changed ? 'Unpublished draft' : 'Published rules';
+    $('#discard').disabled = sampling || !changed;
+    $('#apply').disabled = sampling || !changed || Boolean(saving);
+    $('#draft-status').textContent = sampling ? 'Luna preview' : changed ? 'Unpublished draft' : 'Published rules';
     $('#draft-status').classList.toggle('dirty', changed);
-    $('#add').disabled = recipe.rules.length >= limit;
-    const sortable = recipe.rules.length > 2;
-    $('#steps').innerHTML = recipe.rules.map((rule, i) => {
+    // A method example edits one rule. Keep structural changes out of this preview.
+    $('#add').disabled = sampling || recipe.rules.length >= limit;
+    for (const preset of $('.templates').querySelectorAll('button')) preset.disabled = sampling;
+    const sortable = !sampling && recipe.rules.length > 2;
+    $('#steps').innerHTML = display.rules.map((rule, i) => {
       const movable = sortable && rule.when;
       const grip = movable ? 'GripVertical' : 'LockKeyhole';
-      const hint = movable ? 'Drag to reorder or press Alt + ↑ or ↓' : rule.when ? 'First rule' : 'Default rule always runs last';
+      const hint = movable ? 'Drag to reorder or press Alt + ↑ or ↓' : rule.when ? 'Select rule' : 'Default rule always runs last';
       return `<button type="button" data-index="${i}" aria-pressed="${index === i}"
           ${movable ? 'data-move="rule" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"' : ''} title="${hint}">
         <span class="step-index">${rule.when ? i + 1 : icon('Layers', 15)}</span>
@@ -122,7 +180,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
         <span class="grip" aria-hidden="true">${!rule.when || movable ? icon(grip, movable ? 18 : 13) : ''}</span>
       </button>`;
     }).join('');
-    preview.refresh(recipe, validation(recipe.rules) || (!$('#rules').checkValidity() ? 'Check the highlighted limits.' : ''));
+    preview.refresh(display, validation(display.rules) || (!$('#rules').checkValidity() ? 'Check the highlighted limits.' : ''));
   }
 
   $('#show-preview').onclick = () => jumpTo('.results');
@@ -163,7 +221,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
     const rule = rules[index];
     const operation = button.dataset.action;
     if (operation === 'equal' || operation === 'quality') {
-      for (const source of rule.sources) {
+      for (const source of displayedRule().sources) {
         if (source.weight) source.weight = operation === 'equal' ? 1 :
           Math.max(1, getData().feeds.find(f => f.id === source.id).quality);
       }
@@ -189,7 +247,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
     const field = event.target;
     const key = field.dataset.key;
     if (!key) return;
-    const rule = recipe.rules[index];
+    const rule = displayedRule();
     const row = field.closest('[data-source]');
     const limitRow = field.closest('[data-limit]');
     if (limitRow) {
@@ -219,7 +277,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
 
   $('#rules').onsubmit = async event => {
     event.preventDefault();
-    if (saving) return;
+    if (saving || tourMethod) return;
     const error = validation(recipe.rules);
     if (error) return notify(error, true);
     const submitted = recipe;
@@ -238,8 +296,15 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
       });
     } finally {
       saving = undefined;
-      apply.disabled = !drafts.has(recipe.market);
+      apply.disabled = Boolean(tourMethod) || !drafts.has(recipe.market);
     }
   };
-  return { open, sync, stop() { cancelDrag(); preview.stop(); flow.update([]); } };
+  function stop() {
+    cancelDrag();
+    endExamples();
+    preview.stop();
+    flow.update([]);
+  }
+
+  return { open, sync, stop, showMethod, keepMethod };
 }

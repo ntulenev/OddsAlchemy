@@ -28,7 +28,7 @@ function createWorkspace({ document, window, fetch }) {
   for (const element of document.querySelectorAll('[data-icon]')) {
     element.outerHTML = icon(element.dataset.icon);
   }
-  const guide = createGuide({ document, window, links });
+  const guide = createGuide({ document, window, links, builder });
 
   function notify(message, error = false) {
     clearTimeout(messageTimer);
