@@ -45,7 +45,7 @@ export const topics = {
     ['Priority', '.strategies label:has([value="Priority"])', 'point',
       'Priority uses the first eligible provider for every outcome. If the top feed fails a check, the next eligible provider takes over.', { method: 'Priority' }],
     ['Priority · Provider order', '#order', 'point',
-      'Drag a provider up using its dotted handle or use the arrows. The top eligible feed wins. Mint outlines show which feeds are actually pricing matches.', { method: 'Priority' }],
+      'Drag a dotted handle or use the arrows to change priority. The first eligible feed wins. Mint outlines show which feeds are in use.', { method: 'Priority' }],
     ['Priority · Enable providers', '#order .order-row:first-child label', 'think',
       'Uncheck a provider to exclude it from this rule. The other rules can still use it. Keep enough providers enabled to meet Required feeds.', { method: 'Priority' }],
     ['Freshest', '.strategies label:has([value="Freshest"])', 'think',

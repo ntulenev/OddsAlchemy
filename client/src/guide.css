@@ -67,9 +67,11 @@ body { padding-bottom: var(--guide-space, 0); }
 .guide-head small { display: block; color: var(--accent); font-weight: 540; }
 #guide-use {
   color: var(--accent); background: #192b40; border: 1px solid #599c9e; border-radius: 6px;
-  padding: 2px 9px; height: 28px; margin-top: 5px; font-size: 12px;
+  padding: 2px 9px; height: 28px; margin-top: 8px; font-size: 12px;
 }
 #guide-use:hover { background: #28415a; }
+/* Leave room for the topic picker's focus ring below the preview action. */
+.guide-head:has(#guide-use:not([hidden])) + #guide-topic { margin-top: 16px; }
 #guide-close { margin-left: auto; align-self: flex-start; }
 #guide-topic { width: 100%; margin-top: 12px; font-weight: 600; color: var(--gold); }
 #guide-text { margin: 12px 0 16px; font-size: 13px; line-height: 1.6; color: #efe7ff; }
@@ -195,4 +197,17 @@ body { padding-bottom: var(--guide-space, 0); }
   #explanation section.price-calculation.guide-target { padding-block: 5px; }
   #explanation .price-calculation.guide-target :is(.formula, .contribution) { padding-block: 3px; }
   #explanation .price-calculation.guide-target .explain-result { margin-top: 5px; padding-block: 3px; }
+}
+
+@media (min-height: 461px) {
+  #guide:has(#guide-use:not([hidden])) #guide-text { margin-top: 12px; }
+}
+@media (max-height: 460px) and (min-width: 550px) {
+  /* Put navigation beside the picker instead of stacking a third row. */
+  #guide:has(#guide-use:not([hidden])) {
+    row-gap: 0;
+    grid-template-columns: minmax(264px, 42%) 1fr;
+    #guide-text { grid-area: 1 / 2; }
+    .row { grid-area: 2 / 2; align-self: end; }
+  }
 }

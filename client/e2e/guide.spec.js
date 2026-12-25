@@ -47,7 +47,9 @@ for (const [width, height] of [[1366, 768], [375, 812], [320, 568]]) {
       const target = page.locator('.guide-target');
       await expect(target, title).toHaveCount(1);
       await expect(target, title).toBeInViewport({ ratio: .99 });
-      const bounds = await target.evaluate(element => {
+      // Resolve the target in this frame, since fresh odds can replace a preview card.
+      const bounds = await page.evaluate(() => {
+        const element = document.querySelector('.guide-target');
         const guide = document.querySelector('#guide');
         const style = getComputedStyle(element);
         const box = element.getBoundingClientRect();
@@ -73,6 +75,30 @@ for (const [width, height] of [[1366, 768], [375, 812], [320, 568]]) {
     await expect(page.locator('#companion')).toBeVisible();
   });
 }
+
+test('the focused topic picker has space below Use in draft, including in landscape', async ({ page }) => {
+  await page.goto('/#/builder');
+  const topic = page.getByLabel('Guide topic');
+  for (const [width, height] of [[1366, 768], [375, 667], [320, 568], [568, 320], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    for (const label of ['Priority · Provider order', 'Freshest · Tie order', 'Weighted blend']) {
+      await topic.selectOption({ label });
+      await topic.focus();
+      const bounds = await topic.evaluate(picker => {
+        const guide = picker.closest('#guide');
+        const button = guide.querySelector('#guide-use').getBoundingClientRect();
+        const style = getComputedStyle(picker);
+        const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+        return {
+          gap: picker.getBoundingClientRect().top - ring - button.bottom,
+          overflow: guide.scrollHeight - guide.clientHeight
+        };
+      });
+      expect(bounds.gap, label).toBeGreaterThanOrEqual(10);
+      expect(bounds.overflow, label).toBeLessThanOrEqual(1);
+    }
+  }
+});
 
 test('Luna opens each method and points at its own controls in both directions', async ({ page }) => {
   await page.goto('/#/builder');
@@ -196,11 +222,13 @@ test('Luna keeps the right input columns in view as the live table changes', asy
   await expect(page.locator('#comparison td.guide-column').first()).toHaveText('2 / 2');
   await page.setViewportSize({ width: 1366, height: 768 });
   await expect(headers).toHaveCount(9);
-  const marker = await page.locator('.guide-target').boundingBox();
-  const first = await page.getByRole('columnheader', { name: 'Coverage' }).boundingBox();
-  const last = await page.getByRole('columnheader', { name: 'Status', exact: true }).boundingBox();
-  expect(Math.abs(marker.x - first.x)).toBeLessThan(2);
-  expect(Math.abs(marker.x + marker.width - last.x - last.width)).toBeLessThan(2);
+  // A tick replaces the header cells. Measure both edges in the same frame as the outline.
+  await expect.poll(() => page.locator('.guide-columns.guide-target').evaluate(marker => {
+    const headers = [...document.querySelectorAll('#comparison th')];
+    const column = name => headers.find(cell => cell.textContent === name).getBoundingClientRect();
+    const box = marker.getBoundingClientRect();
+    return Math.max(Math.abs(box.left - column('Coverage').left), Math.abs(box.right - column('Status').right));
+  })).toBeLessThan(2);
   await page.locator('#guide-close').click();
   await expect(page.locator('.guide-column, .guide-columns')).toHaveCount(0);
 });
