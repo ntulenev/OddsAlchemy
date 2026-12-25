@@ -1,5 +1,6 @@
 import './guide.css';
 import './luna.css';
+import { highlightColumns } from './guide-columns.js';
 import { topics } from './topics.js';
 
 const seenKey = 'oddsAlchemy.luna.seen';
@@ -41,18 +42,19 @@ export function createGuide({ document, window, links }) {
   let index;
   let highlighted;
   let expanded;
+  let columns;
   let standalone = false;
 
   for (const link of links) {
     const route = link.hash.slice(2);
     const group = document.createElement('optgroup');
     group.label = link.textContent;
-    topics[route].forEach(([name, selector, pose, text], position) => {
+    topics[route].forEach(([name, selector, pose, text, options], position) => {
       const option = document.createElement('option');
       option.value = steps.length;
       option.textContent = name;
       group.append(option);
-      steps.push({ route, selector, pose, text, position, inside: selector.startsWith('#explanation ') });
+      steps.push({ route, selector, pose, text, position, ...options, inside: selector.startsWith('#explanation ') });
     });
     topic.append(group);
   }
@@ -69,6 +71,13 @@ export function createGuide({ document, window, links }) {
     document.documentElement.style.removeProperty('--guide-space');
   }
 
+  function clearHighlight() {
+    highlighted?.classList.remove('guide-target');
+    highlighted = null;
+    columns?.clear();
+    columns = null;
+  }
+
   function pointToControl() {
     if (panel.hidden || steps[index].route !== page) return;
     const step = steps[index];
@@ -77,12 +86,23 @@ export function createGuide({ document, window, links }) {
     const waiting = step.inside && !dialog.open;
     const inDialog = step.inside && dialog.open;
     dock(inDialog);
-    const target = waiting ? $('#preview') : $(step.selector) ?? (index === intro ? $('#preview') : null);
-    luna.dataset.pose = waiting || target?.matches('.explain-result.stopped') ? 'think' : step.pose;
-    $('#guide-text').textContent = waiting
+    clearHighlight();
+    let target = waiting ? null : $(step.selector);
+    if (!target && step.fallback) target = $(step.fallback);
+    const needsPreview = !target && (waiting || step.selector.startsWith('#preview '));
+    if (needsPreview) target = $('#preview');
+    if (step.columns) {
+      columns = highlightColumns(target, step.columns);
+      target = columns.marker;
+    }
+    const method = target?.closest('.strategies')?.querySelector('label:has(:checked)');
+    const context = inDialog ? 'Odds explained' : $('#page-title').textContent;
+    $('#guide-page').textContent = context + (method ? ' · Using ' + method.textContent.trim() : '');
+    luna.dataset.pose = needsPreview || target?.matches('.explain-result.stopped') ? 'think' : step.pose;
+    const text = needsPreview
       ? 'I need a valid preview for this step. Check the draft settings or wait for prices to arrive.'
       : target?.dataset.guideText ?? step.text;
-    highlighted?.classList.remove('guide-target');
+    if ($('#guide-text').textContent !== text) $('#guide-text').textContent = text;
     if (expanded && !expanded.contains(target)) {
       expanded.open = false;
       expanded = null;
@@ -95,7 +115,9 @@ export function createGuide({ document, window, links }) {
     highlighted = target;
     target?.classList.add('guide-target');
     if (!inDialog) document.documentElement.style.setProperty('--guide-space', panel.offsetHeight + 44 + 'px');
-    const tall = inDialog && target?.offsetHeight > $('.explain-scroll').clientHeight;
+    const room = inDialog ? $('.explain-scroll').clientHeight : panel.getBoundingClientRect().top;
+    const tall = target?.offsetHeight > room - 24;
+    if (tall) $('#guide-page').textContent += ' · Scroll for more ↓';
     target?.scrollIntoView({ block: tall ? 'start' : 'nearest', inline: 'nearest' });
   }
 
@@ -107,7 +129,6 @@ export function createGuide({ document, window, links }) {
       if (dialog.open) dialog.close();
     }
     topic.value = index;
-    $('#guide-page').textContent = step.inside ? 'Odds explained' : $('#page-title').textContent;
     $('#guide-progress').textContent = standalone
       ? (index - firstDetail + 1) + ' of ' + (lastDetail - firstDetail + 1)
       : (step.position + 1) + ' of ' + topics[page].length;
@@ -128,8 +149,7 @@ export function createGuide({ document, window, links }) {
   }
 
   function close() {
-    highlighted?.classList.remove('guide-target');
-    highlighted = null;
+    clearHighlight();
     if (expanded) expanded.open = false;
     expanded = null;
     panel.hidden = true;
@@ -163,6 +183,18 @@ export function createGuide({ document, window, links }) {
     show();
     topic.focus({ preventScroll: true });
   }
+
+  // Following the tour never changes the draft. If the user tries a method,
+  // keep the explanation on the option they picked without stealing focus.
+  $('#editor').addEventListener('change', event => {
+    if (panel.hidden || !highlighted?.closest('.strategies') || event.target.name !== 'strategy') return;
+    const label = event.target.closest('label');
+    const chosen = steps.findIndex(step => step.selector.startsWith('.strategies ') && label.matches(step.selector));
+    if (chosen >= 0) {
+      index = chosen;
+      show();
+    }
+  });
 
   companion.onclick = open;
   help.onclick = () => {
@@ -199,12 +231,14 @@ export function createGuide({ document, window, links }) {
   // A preview tick or a change to the selected outcome replaces the highlighted control.
   const redraw = new window.MutationObserver(() => {
     if (panel.hidden || (dialog.contains(panel) && !dialog.open)) return;
-    if ((highlighted && !highlighted.isConnected) || (highlighted === $('#preview') && $(firstMatch))) {
+    const step = steps[index];
+    const resolved = step.fallback && highlighted?.matches(step.fallback) && $(step.selector);
+    if (resolved || (highlighted && !highlighted.isConnected) || (highlighted === $('#preview') && $(firstMatch))) {
       pointToControl();
     }
   });
   for (const selector of ['#editor', '#profiles', '#preview', '#explanation-body']) {
-    redraw.observe($(selector), { childList: true });
+    redraw.observe($(selector), { childList: true, subtree: selector === '#editor' });
   }
   return { enter, open };
 }

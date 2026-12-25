@@ -33,25 +33,103 @@ test('Luna explains the current page and points to settings without publishing e
   await expect(page.getByRole('tooltip')).toBeVisible();
 });
 
-test('each topic has a visible control and fits above the guide on mobile', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.goto('/#/providers');
-  await expect(page.locator('#guide')).toBeVisible();
-  const panel = page.locator('#guide');
-  const count = await panel.locator('option').count();
-  expect(count).toBeGreaterThan(20);
-  for (let index = 0; index < count; index++) {
-    await expect(page.locator('#guide-topic')).toHaveValue(String(index));
-    const target = page.locator('.guide-target');
-    await expect(target).toHaveCount(1);
-    await expect(target).toBeInViewport();
-    const bounds = await target.boundingBox();
-    expect(bounds.y, 'topic ' + index).toBeLessThan((await panel.boundingBox()).y);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-    await panel.locator('#guide-next').click();
+for (const [width, height] of [[1366, 768], [375, 812], [320, 568]]) {
+  test('every Luna highlight and its explanation fit at ' + width + '×' + height, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/#/providers');
+    const panel = page.locator('#guide');
+    await expect(panel).toBeVisible();
+    const topics = await panel.locator('option').allTextContents();
+    expect(topics.length).toBeGreaterThan(40);
+    for (const [index, title] of topics.entries()) {
+      await expect(page.locator('#guide-topic')).toHaveValue(String(index));
+      const target = page.locator('.guide-target');
+      await expect(target, title).toHaveCount(1);
+      await expect(target, title).toBeInViewport({ ratio: .99 });
+      const bounds = await target.evaluate(element => {
+        const guide = document.querySelector('#guide');
+        const style = getComputedStyle(element);
+        const box = element.getBoundingClientRect();
+        const dialog = element.closest('dialog')?.querySelector('.explain-scroll');
+        const top = dialog?.getBoundingClientRect().top ?? 0;
+        const bottom = guide.getBoundingClientRect().top;
+        const inset = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+        return {
+          outline: [style.outlineColor, style.outlineStyle, style.outlineWidth],
+          gap: Math.min(box.top - top, bottom - box.bottom, box.left, innerWidth - box.right) - inset,
+          panelOverflow: guide.scrollHeight - guide.clientHeight,
+          width: document.documentElement.scrollWidth
+        };
+      });
+      expect(bounds.outline, title).toEqual(['rgb(248, 232, 152)', 'solid', '2px']);
+      expect(bounds.gap, title).toBeGreaterThanOrEqual(-1);
+      expect(bounds.panelOverflow, title).toBeLessThanOrEqual(1);
+      expect(bounds.width, title).toBeLessThanOrEqual(width);
+      await panel.locator('#guide-next').click();
+    }
+    await expect(panel).toBeHidden();
+    await expect(page.locator('.guide-target')).toHaveCount(0);
+    await expect(page.locator('#companion')).toBeVisible();
+  });
+}
+
+test('Luna explains each method independently and follows an explicit choice', async ({ page }) => {
+  await page.goto('/#/builder');
+  const topic = page.getByLabel('Guide topic');
+  await topic.selectOption({ label: 'Selection method' });
+  for (const [method, explanation] of [
+    ['Priority', 'first eligible provider'], ['Freshest', 'oldest quote'], ['Weighted blend', '75% and 25%']
+  ]) {
+    await page.locator('#guide-next').click();
+    await expect(page.locator('.strategies .guide-target')).toHaveText(method);
+    await expect(page.locator('#guide-text')).toContainText(explanation);
+    await expect(page.locator('#guide-page')).toContainText('Using Priority');
+    await expect(page.getByLabel('Priority', { exact: true })).toBeChecked();
+    await expect(page.locator('#draft-status')).toHaveText('Published rules');
   }
-  await expect(panel).toBeHidden();
-  await expect(page.locator('#companion')).toBeVisible();
+
+  await page.getByLabel('Freshest', { exact: true }).check();
+  await expect(page.locator('#guide-topic option:checked')).toHaveText('Freshest');
+  await expect(page.locator('.guide-target')).toHaveText('Freshest');
+  await expect(page.locator('#guide-page')).toContainText('Using Freshest');
+  await topic.selectOption({ label: 'Feed order and weights' });
+  await page.getByLabel('Weighted blend', { exact: true }).check();
+  await expect(page.locator('#order')).toHaveClass(/guide-target/);
+  await expect(page.locator('#guide-text')).toContainText('slider');
+  await topic.selectOption({ label: 'Match conditions' });
+  await expect(page.locator('#add')).toHaveClass(/guide-target/);
+  await page.locator('#add').click();
+  await expect(page.locator('.guide-target')).toContainText('Match phase');
+  await topic.selectOption({ label: 'Insufficient feeds' });
+  await expect(page.locator('.guide-target')).toContainText('Try next rule');
+  await topic.selectOption({ label: 'Apply or discard' });
+  await expect(page.locator('.guide-target #apply')).toBeVisible();
+  await expect(page.locator('.guide-target #show-preview')).toHaveCount(0);
+  await expect(page.locator('#draft-status')).toHaveText('Unpublished draft');
+});
+
+test('Luna keeps the right input columns in view as the live table changes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('/#/inputs');
+  const topic = page.getByLabel('Guide topic');
+  const headers = page.locator('#comparison th:visible');
+  await topic.selectOption({ label: 'Interval, latency and age' });
+  await expect(headers).toHaveText(['Feed', 'Interval', 'Latency', 'Age']);
+  await page.getByLabel('Input market').selectOption('Total25');
+  await expect(headers).toHaveText(['Feed', 'Interval', 'Latency', 'Age']);
+  await page.locator('#guide-next').click();
+  await expect(headers).toHaveText(['Feed', 'Coverage', 'Status']);
+  await expect(page.locator('#comparison td.guide-column').first()).toHaveText('2 / 2');
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect(headers).toHaveCount(9);
+  const marker = await page.locator('.guide-target').boundingBox();
+  const first = await page.getByRole('columnheader', { name: 'Coverage' }).boundingBox();
+  const last = await page.getByRole('columnheader', { name: 'Status', exact: true }).boundingBox();
+  expect(Math.abs(marker.x - first.x)).toBeLessThan(2);
+  expect(Math.abs(marker.x + marker.width - last.x - last.width)).toBeLessThan(2);
+  await page.locator('#guide-close').click();
+  await expect(page.locator('.guide-column, .guide-columns')).toHaveCount(0);
 });
 
 test('Luna follows the captured outcome and keeps the selected draft intact', async ({ page }) => {

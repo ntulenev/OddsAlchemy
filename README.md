@@ -87,6 +87,16 @@ Applied rules and provider changes affect everyone connected to the same server.
 
 Luna opens automatically on the first successful visit. The home page starts with **Data Providers Setup**. A direct link starts with the requested page. To repeat a tour, click Luna and pick a topic. Inside **Odds explained**, choose **Luna’s guide** to follow the selected calculation. The guide never applies settings.
 
+In **Rule Builder**, choose **Selection method** in Luna’s topic list. The yellow outline follows the option she is explaining. The check mark stays on the method your rule uses until you select another one.
+
+- **Priority** takes all outcomes from the first eligible provider.
+- **Freshest** compares each eligible provider’s oldest quote. The most recent one wins, with ties resolved in provider order.
+- **Weighted blend** removes each provider’s margin, averages the resulting probabilities by weight and converts them back to odds with the target margin.
+
+![Luna explaining Freshest while the check mark shows the draft still uses Priority](docs/screenshots/luna.png)
+
+On narrow screens, the **Input Odds** tour keeps the provider names and the columns Luna is explaining together. Moving on or closing the guide restores the full table.
+
 The browser stores only the first-visit flag `oddsAlchemy.luna.seen` in local storage. Clearing that key brings back the welcome tour. The manual guide works with storage blocked.
 
 ## Simulation
