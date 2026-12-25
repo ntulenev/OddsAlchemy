@@ -70,14 +70,49 @@ body { padding-bottom: var(--guide-space, 0); }
 #guide-text { margin: 12px 0 16px; font-size: 13px; line-height: 1.6; color: #efe7ff; }
 #guide-progress { margin-right: auto; color: var(--muted); font-size: 12px; }
 #guide .row button { height: 34px; min-width: 70px; }
+/* The gold ring identifies Luna’s subject. The check marks the actual draft method. */
 .guide-target {
   outline: 2px solid var(--gold);
   outline-offset: 3px;
   border-radius: 6px;
-  box-shadow: 0 0 12px #f8e89830;
+  box-shadow: 0 0 0 3px #18152f, 0 0 15px #f8e89835;
+  scroll-margin-block: 9px;
 }
-.profile.guide-target, .panel-heading.guide-target, .scroll.guide-target {
+:is(.profile, .templates, .rule-list, #rank, #preview article, .guide-columns).guide-target {
   outline-offset: -3px;
+  box-shadow: inset 0 0 18px #f8e89818;
+}
+.strategies label.guide-target {
+  outline: 2px solid var(--gold);
+  outline-offset: 0;
+  color: var(--text);
+  background: #3a304a;
+}
+.strategies:has(.guide-target), .strategies.guide-target { gap: 6px; }
+.strategies:is(.guide-target, :has(.guide-target)) label:has(:checked) svg { display: none; }
+.strategies:is(.guide-target, :has(.guide-target)) label:has(:checked)::before {
+  content: ''; width: 6px; height: 11px; flex: none; margin: -3px 2px 0;
+  border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg);
+}
+.publish-actions.guide-target button:disabled { opacity: 1; background: var(--surface-2); color: var(--muted); }
+.publish-actions.guide-target #discard:disabled { opacity: 1; color: var(--muted); }
+#inputs .scroll:has(.guide-columns) { position: relative; }
+.guide-columns {
+  position: absolute; top: 0; pointer-events: none; background: #ffe4860d;
+}
+@media (max-width: 1010px) {
+  #inputs .scroll:has(.guide-columns) :is(td, th) { padding-inline: 8px; }
+  #inputs .scroll:has(.guide-columns) :is(td, th):not(:first-child, .guide-column) { display: none; }
+  #inputs .scroll:has(.guide-columns) :is(td, th):first-child {
+    white-space: normal; font-size: 12px; max-width: 95px;
+  }
+  #inputs .scroll:has(.guide-columns) .feed-id { display: none; }
+}
+@media (max-width: 390px) {
+  .strategies:is(.guide-target, :has(.guide-target)) label:has(:checked) { padding-inline: 5px; }
+  #inputs .scroll:has(.guide-columns) :is(td, th) { padding-inline: 6px; height: 50px; }
+  #inputs .scroll:has(.guide-columns) th { font-size: 10px; height: 36px; }
+  #inputs .scroll:has(.guide-columns) td { font-size: 12px; }
 }
 #message { z-index: 9; }
 @media (max-width: 1540px) {
@@ -109,8 +144,9 @@ body { padding-bottom: var(--guide-space, 0); }
 #explanation #guide-topic { margin: 0; min-width: 0; }
 #explanation #guide-text { grid-area: 1 / 2; margin: 0; font-size: 13px; }
 #explanation .guide-head .luna { width: 76px; }
+#explanation:has(#guide) #explanation-body { padding-bottom: 14px; }
 #explanation .guide-target { outline-offset: 3px; }
-#explanation .explain-toolbar.guide-target { outline-offset: -3px; }
+#explanation .explain-toolbar.guide-target { outline-offset: -3px; padding-bottom: 10px; }
 #explanation .supplier-checks.guide-target { outline-offset: -2px; }
 @media (max-width: 700px) {
   #explanation #guide { grid-template-columns: minmax(0, 1fr); gap: 7px; padding: 10px 14px; }
@@ -118,4 +154,34 @@ body { padding-bottom: var(--guide-space, 0); }
   #explanation .guide-head .luna { width: 64px; }
   #explanation .guide-head strong { font-size: 14px; }
   #explanation #guide-topic { height: 32px; }
+}
+
+/* Keep Back and Next reachable on short screens, including landscape phones. */
+@media (max-height: 690px) {
+  #guide, #explanation #guide {
+    padding: 8px 12px 10px; max-height: 48dvh; gap: 6px 16px;
+  }
+  #guide .guide-head .luna, #explanation #guide .luna { width: 46px; }
+  #guide .guide-head strong { font-size: 14px; }
+  #guide-topic { height: 34px; margin-top: 6px; font-size: 13px; }
+  #guide-text, #explanation #guide-text { line-height: 1.45; margin: 7px 0; }
+  #guide .row { position: sticky; bottom: -10px; background: #30254c; }
+}
+@media (max-height: 460px) {
+  #guide, #explanation #guide {
+    left: auto; right: 8px; bottom: 8px; width: min(94vw, 680px);
+    display: grid; grid-template-columns: minmax(205px, 38%) 1fr;
+    align-items: center; max-height: 50dvh;
+  }
+  #explanation #guide { width: 100%; }
+  #guide-text, #explanation #guide-text { grid-area: 1 / 2 / 3; margin: 0; font-size: 12px; }
+  #guide-topic { min-width: 0; margin: 0; }
+  #guide .row { grid-area: 3 / 1 / auto / -1; }
+  #explanation:has(#guide) .explain-head { padding-block: 5px; }
+  .profile.guide-target { padding-block: 10px; gap: 7px; }
+  #inputs .scroll:has(.guide-columns) :is(td, th) { height: 36px; }
+  .plot:has(.guide-target) #chart { min-height: 165px; }
+  #explanation section.price-calculation.guide-target { padding-block: 5px; }
+  #explanation .price-calculation.guide-target :is(.formula, .contribution) { padding-block: 3px; }
+  #explanation .price-calculation.guide-target .explain-result { margin-top: 5px; padding-block: 3px; }
 }

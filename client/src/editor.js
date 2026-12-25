@@ -12,11 +12,14 @@ function conditions(rule, leagues) {
   const when = rule.when;
   if (!when) return '';
   const labels = { Any: 'Any score', Tied: 'Tied', HomeLeads: 'Home leads', AwayLeads: 'Away leads' };
-  return `<div class="scope">
+  const guidance = when.live
+    ? 'All conditions must match. Filter by competition, score and minimum goals. From minute includes the start, Until minute excludes the end.'
+    : 'This rule applies before kickoff in the selected competition. Choose Live to filter by minute, score or total goals.';
+  return `<div class="scope" data-guide-text="${guidance}">
     <div class="criteria">
       <label>Match phase<select data-key="live">${option(true, 'Live', when.live)}${option(false, 'Pre-match', when.live)}</select></label>
       <label>Competition<select data-key="league"><option value="">All leagues</option>${leagues.map(l => option(l, l, when.league)).join('')}</select></label>
-      <label>On insufficient feeds<select data-key="continueOnFailure">
+      <label data-guide-text="If too few feeds qualify, Suspend stops pricing here. Try next rule passes this match to the next matching rule.">On insufficient feeds<select data-key="continueOnFailure">
         ${option(false, 'Suspend', rule.continueOnFailure)}${option(true, 'Try next rule', rule.continueOnFailure)}</select></label>
     </div>
     ${when.live ? `<div class="criteria score-filters">
@@ -72,7 +75,8 @@ export function providers(rule, feeds) {
   </div>
   <p>${!blend && feeds.length === 1 ? 'One provider available.' : hint}</p>
   ${blend ? `<div id="mix" aria-hidden="true">${rule.sources.map(s => `<span class="mix-${s.id}"></span>`).join('')}</div>` : ''}
-  <div id="order" class="${blend ? 'blend' : 'ordered'}">
+  <div id="order" class="${blend ? 'blend' : 'ordered'}"
+      ${blend ? 'data-guide-text="Drag a slider or type a weight. The bar shows shares before eligibility checks. Equal evens out enabled weights. By quality uses each provider’s quality score. Zero excludes a provider."' : ''}>
     ${rule.sources.map((s, j) => sourceRow(s, j, feeds, blend)).join('')}
   </div>`;
 }
