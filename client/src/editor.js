@@ -29,8 +29,8 @@ function conditions(rule, leagues) {
 }
 
 const methods = [
-  ['Priority', 'ListOrdered', 'Use the first eligible provider in this order.'],
-  ['Freshest', 'Timer', 'Use the newest complete market. Order breaks ties.'],
+  ['Priority', 'ListOrdered', 'Drag to set priority. The first eligible provider wins.'],
+  ['Freshest', 'Timer', 'Newest complete market wins. Drag to break ties.'],
   ['Blend', 'Blend', 'Shares assume all enabled providers qualify.']
 ];
 
@@ -44,14 +44,17 @@ function methodsBar(rule) {
 
 function sourceRow(source, index, feeds, blend) {
   const feed = feeds.find(f => f.id === source.id);
-  return `<div class="order-row" data-source="${index}">
-    <label><input type="checkbox" aria-label="Enable ${feed.name}" data-key="enabled" ${source.weight ? 'checked' : ''}>
+  const movable = !blend && feeds.length > 1;
+  return `<div class="order-row" data-source="${index}" data-feed-id="${feed.id}" ${movable ? 'data-move="source"' : ''}>
+    ${blend ? '' : `<span class="grip" aria-hidden="true" title="Drag to reorder or press Alt + ↑ or ↓ on the checkbox">${movable ? icon('GripVertical', 18) : ''}</span>`}
+    <label><input type="checkbox" aria-label="Enable ${feed.name}" data-key="enabled"
+        ${movable ? 'aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"' : ''} ${source.weight ? 'checked' : ''}>
       <strong>${badge(feed)}</strong></label>
     <small data-quality="${feed.id}"></small>
-    ${blend ? `<input type="range" min="0" max="100" data-key="slider" aria-label="${feed.name} contribution" value="${source.weight}">
+    ${blend ? `<input type="range" class="mix-${feed.id}" min="0" max="100" data-key="slider" aria-label="${feed.name} contribution" value="${source.weight}">
       <input type="number" data-key="weight" aria-label="${feed.name} weight" value="${source.weight}" required min="0" max="100">
       <span class="share" title="Share of enabled weights"></span>`
-    : `<div class="row">
+    : `<span class="uses"></span><div class="row">
       ${index > 1 ? action('first', 'ArrowUpToLine', 'Move ' + feed.name + ' to top') : ''}
       ${action('earlier', 'ArrowUp', 'Move ' + feed.name + ' up', index === 0)}
       ${action('later', 'ArrowDown', 'Move ' + feed.name + ' down', index === feeds.length - 1)}
@@ -67,7 +70,8 @@ export function providers(rule, feeds) {
     ${blend ? `<button type="button" data-action="equal">Equal</button>
       <button type="button" data-action="quality">By quality</button>` : ''}
   </div>
-  <p>${hint}</p>
+  <p>${!blend && feeds.length === 1 ? 'One provider available.' : hint}</p>
+  ${blend ? `<div id="mix" aria-hidden="true">${rule.sources.map(s => `<span class="mix-${s.id}"></span>`).join('')}</div>` : ''}
   <div id="order" class="${blend ? 'blend' : 'ordered'}">
     ${rule.sources.map((s, j) => sourceRow(s, j, feeds, blend)).join('')}
   </div>`;
@@ -86,6 +90,9 @@ export function updateProviders($, rule, feeds) {
       const cell = $('#order [data-source="' + i + '"] .share');
       const value = Number(share) + '%';
       if (cell.textContent !== value) cell.textContent = value;
+      const portion = $('#mix').children[i];
+      portion.style.flexGrow = Math.max(0, source.weight);
+      portion.title = feed.name + ' · ' + value;
     }
   }
 }
@@ -134,7 +141,7 @@ export function updateLimits($, rule) {
 export function editor(rules, index, data, limit) {
   const rule = rules[index];
   return `<div class="panel-heading">
-      <h2>${rule.when ? 'Rule ' + (index + 1) : 'Default rule'}</h2>
+      <h2>${rule.when ? 'Rule ' + (index + 1) : 'Default rule'}</h2><span id="rule-coverage"></span>
       <div class="row">
         ${rule.when ? action('up', 'ArrowUp', 'Move rule up', !index)
           + action('down', 'ArrowDown', 'Move rule down', index >= rules.length - 2) : ''}

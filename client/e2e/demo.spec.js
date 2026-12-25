@@ -129,6 +129,100 @@ test('mobile actions jump between the preview and the matching rule', async ({ p
   await expect(page.locator('#draft-status')).toContainText('Unpublished draft');
 });
 
+test('dragging a provider shows actual routes through quality checks, outages and suspension', async ({ page, request }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  const providers = page.locator('#order .order-row');
+  await providers.last().locator('.grip').dragTo(providers.first().locator('.grip'));
+  await expect(providers.first()).toContainText('Cascade');
+  await expect(page.locator('#preview [data-route="3"]')).toHaveCount(3);
+  await expect(page.locator('#connections .priced')).toHaveCount(3);
+  await expect(page.locator('#preview .old-source')).toHaveText(['Atlas', 'Atlas', 'Atlas']);
+  const board = await (await request.get('/api/board')).json();
+  expect(board.policies[0].rules[0].sources[0].id).toBe(board.feeds[0].id);
+
+  const quality = page.getByLabel('Minimum quality');
+  await quality.fill('90');
+  await expect(page.locator('#preview [data-route="1"]')).toHaveCount(3);
+  await expect(page.locator('#order .contributing')).toContainText('Atlas');
+  await request.put('/api/feeds', { data: { ...board.feeds[0], paused: true } });
+  await expect(page.locator('#preview [data-route="2"]')).toHaveCount(3);
+  await expect(page.locator('#order .contributing')).toContainText('Beacon');
+  await quality.fill('100');
+  await expect(page.locator('#connections .stopped')).toHaveCount(3);
+  await expect(page.locator('#connections .priced, #order .contributing')).toHaveCount(0);
+  await expect(page.locator('#preview-count')).toHaveText('3 suspended');
+});
+
+test('dragging overlapping rules changes the winner and traces fallbacks with the default pinned', async ({ page }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  await page.locator('#add').click();
+  await page.getByLabel('Weighted blend').check();
+  await page.locator('#add').click();
+  const steps = page.locator('#steps button');
+  const live = page.locator('#preview article').first();
+  await expect(live.locator('.source-route')).toContainText('Weighted blend');
+  await expect(steps.last()).not.toHaveAttribute('data-move');
+  await steps.nth(1).locator('.grip').dragTo(steps.first().locator('.grip'));
+  await expect(steps.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(live.locator('.source-route')).toContainText('Priority');
+  await expect(page.locator('#rule-coverage')).toHaveText('1 match');
+  await page.getByLabel('Minimum quality').fill('100');
+  await expect(live.locator('.prior-rules')).toHaveText('Fallback');
+  await expect(live.locator('.rule-tag')).toContainText('Rule 2');
+  await expect(page.locator('#rule-coverage')).toHaveText('0 matches');
+  await live.locator('.rule-tag').click();
+  await expect(live).toHaveAttribute('data-route', 'blend');
+  await expect(page.locator('#connections .priced')).toHaveCount(1);
+
+  await steps.nth(1).press('Alt+ArrowUp');
+  await expect(steps.first()).toBeFocused();
+  await expect(live.locator('.rule-tag')).toContainText('Rule 1');
+  await steps.nth(1).press('Alt+ArrowDown');
+  await expect(steps.last()).toContainText('Default rule');
+  await expect(steps.first()).toContainText('Blend');
+});
+
+test('Escape cancels a drag and keyboard moves preserve focus and enabled providers', async ({ page }) => {
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  const providers = page.locator('#order .order-row');
+  const start = await providers.first().locator('.grip').boundingBox();
+  const end = await providers.last().locator('.grip').boundingBox();
+  await page.mouse.move(start.x + 8, start.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 8, end.y + 12, { steps: 5 });
+  await expect(providers.first()).toHaveClass(/lifted/);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await expect(page.locator('.sorting')).toHaveCount(0);
+  await expect(providers.first()).toContainText('Atlas');
+  await expect(page.locator('#draft-status')).toHaveText('Published rules');
+  const atlas = page.getByLabel('Enable Atlas');
+  await atlas.press('Alt+ArrowDown');
+  await expect(providers.nth(1)).toContainText('Atlas');
+  await expect(atlas).toBeFocused();
+  await expect(atlas).toBeChecked();
+  await expect(page.locator('#preview [data-route="2"]')).toHaveCount(3);
+});
+
+test('touch dragging uses the handle on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.getByRole('link', { name: 'Edit rules' }).click();
+  const handles = page.locator('#order .grip');
+  await page.locator('#order').evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const start = await handles.last().boundingBox();
+  const end = await handles.first().boundingBox();
+  const session = await page.context().newCDPSession(page);
+  const touch = (type, y) => session.send('Input.dispatchTouchEvent', {
+    type, touchPoints: type === 'touchEnd' ? [] : [{ x: start.x + start.width / 2, y }]
+  });
+  await touch('touchStart', start.y + start.height / 2);
+  await touch('touchMove', end.y + end.height / 2);
+  await touch('touchEnd');
+  await expect(page.locator('#order .order-row').first()).toContainText('Cascade');
+  await expect(page.locator('#preview [data-route="3"]')).toHaveCount(3);
+  await expect(page.locator('#connections')).toBeHidden();
+});
+
 test('the builder follows another viewer’s rules while protecting a local draft', async ({ page, context }) => {
   await page.getByRole('link', { name: 'Edit rules' }).click();
   const quality = page.getByLabel('Minimum quality');

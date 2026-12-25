@@ -1,8 +1,9 @@
-import { clock, duration, inputAge, outcomes, price, strategy } from './history.js';
+import { clock, duration, inputAge, outcomes, price } from './history.js';
 import { fixtureName, icon } from './ui.js';
+import { routeSummary, rulePath } from './flow.js';
 import { createExplanation } from './explanation.js';
 
-export function createPreview($, fetch, selectRule) {
+export function createPreview($, fetch, selectRule, updateFlow) {
   const explanation = createExplanation($, fetch);
   let snapshots = [];
   let body;
@@ -34,6 +35,7 @@ export function createPreview($, fetch, selectRule) {
 
   function refresh(recipe, error) {
     cancel();
+    updateFlow([]);
     const area = $('#preview');
     area.classList.toggle('invalid', Boolean(error));
     if (error) {
@@ -74,7 +76,6 @@ export function createPreview($, fetch, selectRule) {
         area.innerHTML = lines.map(data => {
           const { draft: line, published, fixture, draftTrace } = data;
           const rule = draftTrace.steps.at(-1).rule;
-          const origin = line.selected.map(i => data.feeds.find(f => f.id === i).name).join(' + ');
           const live = fixture.kickoff <= data.at;
           const state = live ? `Live · ${fixture.homeGoals} – ${fixture.awayGoals}` : 'Pre-match · ' + clock(fixture.kickoff) + ' UTC';
           const prices = outcomes(recipe.market).map((outcome, i) => {
@@ -92,12 +93,12 @@ export function createPreview($, fetch, selectRule) {
               <small class="${used ? 'in-play' : ''}">${status}${age == null ? '' : ' · ' + duration(Math.max(0, age))}</small></div>`;
           }).join('');
           return `<article><div class="row"><span class="${live ? 'in-play' : 'pre'}">${state}</span>
-            <button type="button" class="rule-tag" data-match-id="${fixture.id}" data-rule="${line.ruleIndex}" title="Edit matching rule">
+            <div class="path">${rulePath(data)}<button type="button" class="rule-tag" data-match-id="${fixture.id}" data-rule="${line.ruleIndex}" title="Edit matching rule">
               ${rule.when ? 'Rule ' + (line.ruleIndex + 1) : 'Default'}${icon('ArrowUpRight', 13)}
-            </button></div>
+            </button></div></div>
             <strong>${fixtureName(fixture)}</strong>
             <div class="predictions">${prices}</div>
-            <small>${origin ? strategy(rule.strategy) + ' · ' + origin : line.reason}</small>
+            ${routeSummary(data)}
             <div class="preview-actions">
               <button type="button" data-explain="${fixture.id}" aria-haspopup="dialog">${icon('GitFork', 14)}Explain odds</button>
               <button type="button" data-inspect="${fixture.id}" aria-expanded="${expanded.has(fixture.id)}">Compare inputs</button>
@@ -106,6 +107,7 @@ export function createPreview($, fetch, selectRule) {
               <div><b>Published</b><span>${published.map(price).join(' · ') || 'Suspended'}</span></div>${inputs}
             </div></article>`;
         }).join('');
+        updateFlow(lines);
         if (focused) {
           const selector = focused.matchId ? '[data-match-id="' + focused.matchId + '"]'
             : focused.inspect ? '[data-inspect="' + focused.inspect + '"]' : '[data-explain="' + focused.explain + '"]';
@@ -113,6 +115,7 @@ export function createPreview($, fetch, selectRule) {
         }
       } catch {
         if (!signal.aborted) {
+          updateFlow([]);
           area.textContent = 'Preview unavailable. Check your rules or connection.';
           $('#preview-count').textContent = '';
         }

@@ -2,12 +2,17 @@ import { icon } from './ui.js';
 import { strategy } from './history.js';
 import { condition, preset, recipeKey, title, validation } from './recipes.js';
 import { editor, providers, updateLimits, updateProviders } from './editor.js';
+import { createFlow } from './flow.js';
+import { enableReorder } from './reorder.js';
+import './flow.css';
 import { createPreview } from './preview.js';
 
 const limit = 12;
 
 export function createBuilder($, fetch, notify, getData, save, applied) {
-  const preview = createPreview($, fetch, selectRule);
+  const flow = createFlow($);
+  const preview = createPreview($, fetch, selectRule, flow.update);
+  const cancelDrag = enableReorder($('#rules'), move);
   const positions = new Map();
   const previousWeights = new WeakMap();
   const drafts = new Map();
@@ -40,6 +45,7 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
   }
 
   function showRule(i, preserveLimits) {
+    cancelDrag();
     const expanded = preserveLimits ? [...$('#editor').querySelectorAll('details[open]')] : [];
     index = i;
     positions.set(recipe.market, i);
@@ -69,8 +75,24 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
       showRule(i);
       updateFields();
       for (const step of $('#steps').children) step.setAttribute('aria-pressed', +step.dataset.index === i);
+      flow.update();
     }
     jumpTo('#editor');
+  }
+
+  function move(kind, from, to) {
+    const rule = kind === 'rule';
+    const items = rule ? recipe.rules : recipe.rules[index].sources;
+    const count = items.length - (rule ? 1 : 0);
+    if (from === to || from < 0 || from >= count || to < 0 || to >= count || !$('#rules').reportValidity()) return;
+    const [item] = items.splice(from, 1);
+    items.splice(to, 0, item);
+    edit(rule ? to : index, !rule || from === index);
+    const target = rule ? $('#steps').children[to] : $('#order').children[to].querySelector('input');
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: 'nearest' });
+    const name = rule ? title(item) : getData().feeds.find(feed => feed.id === item.id).name;
+    $('#move-status').textContent = name + ' moved to position ' + (to + 1) + ' of ' + count;
   }
 
   function updateFields() {
@@ -88,11 +110,18 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
     $('#draft-status').textContent = changed ? 'Unpublished draft' : 'Published rules';
     $('#draft-status').classList.toggle('dirty', changed);
     $('#add').disabled = recipe.rules.length >= limit;
-    $('#steps').innerHTML = recipe.rules.map((rule, i) =>
-      `<button type="button" data-index="${i}" aria-pressed="${index === i}">
+    const sortable = recipe.rules.length > 2;
+    $('#steps').innerHTML = recipe.rules.map((rule, i) => {
+      const movable = sortable && rule.when;
+      const grip = movable ? 'GripVertical' : 'LockKeyhole';
+      const hint = movable ? 'Drag to reorder or press Alt + ↑ or ↓' : rule.when ? 'First rule' : 'Default rule always runs last';
+      return `<button type="button" data-index="${i}" aria-pressed="${index === i}"
+          ${movable ? 'data-move="rule" aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"' : ''} title="${hint}">
         <span class="step-index">${rule.when ? i + 1 : icon('Layers', 15)}</span>
-        <span>${title(rule)}<small>${rule.strategy === 'Blend' ? 'Blend' : strategy(rule.strategy)} · ${rule.sources.filter(s => s.weight > 0).length} enabled</small></span>
-        ${icon('ChevronRight', 15)}</button>`).join('');
+        <span>${title(rule)}<small>${rule.strategy === 'Blend' ? 'Blend' : strategy(rule.strategy)}<span class="match-count"></span></small></span>
+        <span class="grip" aria-hidden="true">${!rule.when || movable ? icon(grip, movable ? 18 : 13) : ''}</span>
+      </button>`;
+    }).join('');
     preview.refresh(recipe, validation(recipe.rules) || (!$('#rules').checkValidity() ? 'Check the highlighted limits.' : ''));
   }
 
@@ -147,14 +176,11 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
       index += rule.when ? 1 : 0;
       rules.splice(index, 0, copy);
     } else if (operation === 'up' || operation === 'down') {
-      rules.splice(index, 1);
-      index += operation === 'up' ? -1 : 1;
-      rules.splice(index, 0, rule);
+      return move('rule', index, index + (operation === 'up' ? -1 : 1));
     } else {
       const from = +button.closest('[data-source]').dataset.source;
       const to = operation === 'first' ? 0 : from + (operation === 'earlier' ? -1 : 1);
-      rule.sources.splice(to, 0, rule.sources.splice(from, 1)[0]);
-      return edit(index, true);
+      return move('source', from, to);
     }
     edit(index);
   };
@@ -215,5 +241,5 @@ export function createBuilder($, fetch, notify, getData, save, applied) {
       apply.disabled = !drafts.has(recipe.market);
     }
   };
-  return { open, sync, stop: preview.stop };
+  return { open, sync, stop() { cancelDrag(); preview.stop(); flow.update([]); } };
 }
