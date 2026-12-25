@@ -74,6 +74,30 @@ for (const [width, height] of [[1366, 768], [375, 812], [320, 568]]) {
   });
 }
 
+test('the focused topic picker has space below Use in draft, including in landscape', async ({ page }) => {
+  await page.goto('/#/builder');
+  const topic = page.getByLabel('Guide topic');
+  for (const [width, height] of [[1366, 768], [375, 667], [320, 568], [568, 320], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    for (const label of ['Priority · Provider order', 'Freshest · Tie order', 'Weighted blend']) {
+      await topic.selectOption({ label });
+      await topic.focus();
+      const bounds = await topic.evaluate(picker => {
+        const guide = picker.closest('#guide');
+        const button = guide.querySelector('#guide-use').getBoundingClientRect();
+        const style = getComputedStyle(picker);
+        const ring = parseFloat(style.outlineOffset) + parseFloat(style.outlineWidth);
+        return {
+          gap: picker.getBoundingClientRect().top - ring - button.bottom,
+          overflow: guide.scrollHeight - guide.clientHeight
+        };
+      });
+      expect(bounds.gap, label).toBeGreaterThanOrEqual(10);
+      expect(bounds.overflow, label).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test('Luna opens each method and points at its own controls in both directions', async ({ page }) => {
   await page.goto('/#/builder');
   const topic = page.getByLabel('Guide topic');
