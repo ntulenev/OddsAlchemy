@@ -47,7 +47,9 @@ for (const [width, height] of [[1366, 768], [375, 812], [320, 568]]) {
       const target = page.locator('.guide-target');
       await expect(target, title).toHaveCount(1);
       await expect(target, title).toBeInViewport({ ratio: .99 });
-      const bounds = await target.evaluate(element => {
+      // Resolve the target in this frame, since fresh odds can replace a preview card.
+      const bounds = await page.evaluate(() => {
+        const element = document.querySelector('.guide-target');
         const guide = document.querySelector('#guide');
         const style = getComputedStyle(element);
         const box = element.getBoundingClientRect();
