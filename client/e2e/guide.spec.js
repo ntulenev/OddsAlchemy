@@ -220,11 +220,13 @@ test('Luna keeps the right input columns in view as the live table changes', asy
   await expect(page.locator('#comparison td.guide-column').first()).toHaveText('2 / 2');
   await page.setViewportSize({ width: 1366, height: 768 });
   await expect(headers).toHaveCount(9);
-  const marker = await page.locator('.guide-target').boundingBox();
-  const first = await page.getByRole('columnheader', { name: 'Coverage' }).boundingBox();
-  const last = await page.getByRole('columnheader', { name: 'Status', exact: true }).boundingBox();
-  expect(Math.abs(marker.x - first.x)).toBeLessThan(2);
-  expect(Math.abs(marker.x + marker.width - last.x - last.width)).toBeLessThan(2);
+  // A tick replaces the header cells. Measure both edges in the same frame as the outline.
+  await expect.poll(() => page.locator('.guide-columns.guide-target').evaluate(marker => {
+    const headers = [...document.querySelectorAll('#comparison th')];
+    const column = name => headers.find(cell => cell.textContent === name).getBoundingClientRect();
+    const box = marker.getBoundingClientRect();
+    return Math.max(Math.abs(box.left - column('Coverage').left), Math.abs(box.right - column('Status').right));
+  })).toBeLessThan(2);
   await page.locator('#guide-close').click();
   await expect(page.locator('.guide-column, .guide-columns')).toHaveCount(0);
 });
