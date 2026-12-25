@@ -206,19 +206,11 @@ footer { font-size: 12px; color: var(--subtle); padding: 20px 2px 28px; }
 .form-body { padding: 24px; }
 fieldset { padding: 0; border: 0; }
 legend, h3 { font-size: 15px; font-weight: 600; }
-.strategies, .form-grid, .profile { display: grid; gap: 18px; }
-.strategies { grid-template-columns: repeat(3, 1fr); margin: 14px 0 30px; }
-.strategies label { padding: 18px; border: 1px solid #554d7a; border-radius: 9px; cursor: pointer; }
-.strategies label:has(input:checked) { border-color: var(--gold); background: #493754; }
-.strategies input { margin: 0 8px 0 0; accent-color: var(--gold); height: auto; vertical-align: -1px; }
-.strategies small { display: block; margin-top: 6px; font-size: 13px; }
+.form-grid, .profile { display: grid; gap: 18px; }
 .form-grid { grid-template-columns: 1fr 1fr; gap: 9%; }
 .form-grid p { margin: 5px 0 19px; font-size: 13px; }
 .form-grid label, .profile label { display: grid; gap: 5px; font-size: 12px; color: var(--muted); }
 .form-grid label + label { margin-top: 14px; }
-.order-row { display: flex; gap: 8px; align-items: center; margin-top: 12px; }
-.order-row input { margin-left: auto; width: 82px; }
-.order-row button { width: 36px; height: 36px; }
 .form-actions { justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 22px; margin-top: 30px; }
 .profile {
   grid-template-columns: 1.1fr 1.1fr 1.25fr .85fr .9fr 1.25fr auto;
@@ -245,7 +237,6 @@ legend, h3 { font-size: 15px; font-weight: 600; }
 #fill { height: 100%; background: var(--accent); transition: width .25s ease; }
 #fill.near-limit { background: var(--warn); }
 .tip small { display: block; color: var(--gold); font-size: 11px; margin: 4px 0; }
-#preview { margin-top: 25px; padding: 15px 20px; background: #382858; border-radius: 9px; color: var(--muted); min-height: 109px; }
 .forecast { font-size: 13px; flex-wrap: wrap; }
 .forecast strong { display: flex; gap: 8px; align-items: center; color: #efb1de; }
 .forecast + .forecast { margin-top: 12px; color: var(--text); }
@@ -281,7 +272,6 @@ legend, h3 { font-size: 15px; font-weight: 600; }
   .profile-name > span { padding: 0; }
   .profile .primary { flex: 1; }
   .form-grid { gap: 32px; }
-  .strategies { gap: 10px; }
 }
 @media (max-width: 790px) {
   nav { gap: 4px; min-height: 87px; }
@@ -330,7 +320,7 @@ legend, h3 { font-size: 15px; font-weight: 600; }
   .search input { width: 107px; font-size: 12px; }
   .filters .row { flex-wrap: wrap; }
   .filters select { max-width: 100%; font-size: 12px; }
-  .strategies, .form-grid { grid-template-columns: 1fr; }
+  .form-grid { grid-template-columns: 1fr; }
   .profile { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .profile input, .profile select { padding-inline: 8px; }
   .profile, .form-body { padding: 16px; }

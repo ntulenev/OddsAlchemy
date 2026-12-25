@@ -40,15 +40,17 @@ Open **Data Providers Setup**. Atlas and Beacon publish a full market each time.
 
 ### 2. Compare the incoming odds
 
-In **Input Odds**, select the first upcoming match and **1X2** (home win, draw, away win). Check **Coverage** for all three outcomes and **Age** for the oldest quote. The initial priority rule selects Atlas, so its draw price of **3.19** also appears in the Synthetic Odds row.
+In **Input Odds**, select the first upcoming match and **1X2** (home win, draw, away win). Check **Coverage** for all three outcomes and **Age** for the oldest quote. The initial priority rule selects Atlas, so its draw price of **3.18** also appears in the Synthetic Odds row.
 
 ![Input odds for Real Montaña and Valencia Norte with Atlas selected and two providers on standby](docs/screenshots/inputs.png)
 
 ### 3. Build a weighted pre-match rule
 
-In **Rule Builder**, choose **Match winner · 1X2**, load **Live + pre-match**, then select **Rule 2**. The first rule uses the freshest complete market during live play. The second combines pre-match prices with weights of 60 for Atlas, 30 for Beacon and 10 for Cascade. Leave the target margin at 3%.
+In **Rule Builder**, choose **Match winner · 1X2**, load **Live + pre-match**, then click **Rule 2** on the first upcoming match in **Live preview**. The first rule uses the freshest complete market during live play. The second combines pre-match prices with weights of 60 for Atlas, 30 for Beacon and 10 for Cascade. Leave the target margin at 3%.
 
-The preview updates before you publish. Try changing a weight or the minimum quality, then reload the preset to follow the example. If too few providers qualify, **Try next rule** moves to the next step. **Suspend** stops pricing for that market.
+The preview updates as you edit. Clear the checkbox beside Atlas and watch Beacon and Cascade move to 75% and 25%. Check Atlas again to restore its weight. These percentages show the mix if all enabled providers qualify. **Explain odds** shows who actually qualified for a match.
+
+For daily edits, switch markets in the top bar. Each draft remembers its selected rule. **Priority** and **Freshest** show provider order. **Weighted blend** shows sliders, numeric weights and shares. Open **Timing limits** or **Source limits and outliers** for finer control. On a phone, use **Preview** to jump to the matches and tap a rule label to return to the editor.
 
 ![Rule Builder with the pre-match weighted blend selected, editable source weights and live previews for three matches](docs/screenshots/builder.png)
 
@@ -56,13 +58,13 @@ The preview updates before you publish. Try changing a weight or the minimum qua
 
 Select **Explain odds** on the first upcoming match, then **Draw**. The panel holds the quotes at one instant. Compare **Draft** and **Published** against those same inputs, or expand a provider to see why it qualified. **Refresh snapshot** captures a new instant.
 
-In this example, the engine removes each provider’s margin by normalizing the three implied probabilities. It combines the resulting draw probabilities using the weights above. A weighted probability of **30.0763%** gives fair odds of **3.324874**. Dividing by **1.03** adds the target margin. Rounding to two decimal places gives **3.23**.
+In this example, the engine removes each provider’s margin by normalizing the three implied probabilities. It combines the resulting draw probabilities using the weights above. A weighted probability of **30.1881%** gives fair odds of **3.312567**. Dividing by **1.03** adds the target margin. Rounding to two decimal places gives **3.22**.
 
 ![Odds explained with provider prices, the skipped live rule, the applied pre-match blend and the draw calculation](docs/screenshots/calculation.png)
 
 ### 5. Publish and test an outage
 
-Close the explanation and click **Apply rules**. Under **Synthetic Odds**, select the same fixture. **Source selection** shows the three contributing providers. In this snapshot the published draw price has changed from **3.19** to **3.23**. The chart and schedule update as new quotes arrive.
+Close the explanation and click **Apply rules**, or press **Ctrl+Enter** (**⌘+Enter** on Mac) while editing. Under **Synthetic Odds**, select the same fixture. **Source selection** shows the three contributing providers. In this snapshot the published draw price has changed from **3.18** to **3.22**. The chart and schedule update as new quotes arrive.
 
 ![Published draw price and source weights above a schedule of one live match and two pre-match fixtures](docs/screenshots/output.png)
 

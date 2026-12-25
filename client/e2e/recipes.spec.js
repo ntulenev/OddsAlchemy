@@ -16,6 +16,7 @@ test('build, inspect, reorder and publish a multi-step recipe', async ({ page })
   const preview = page.locator('#preview article');
   await expect(preview.first()).toContainText('Rule 1');
   await expect(preview.last()).toContainText('Rule 2');
+  await page.getByLabel('Weighted blend').check();
   await page.getByRole('button', { name: 'By quality' }).click();
   await page.getByText('Source limits and outliers').click();
   await page.getByLabel('Age override (ms)').first().fill('950');

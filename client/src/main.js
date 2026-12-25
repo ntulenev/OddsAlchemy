@@ -14,8 +14,7 @@ function createWorkspace({ document, window, fetch }) {
   const links = [...document.querySelectorAll('nav a')];
   const view = { fixture: 1, market: 'Winner', seconds: 60 };
   const series = new Map();
-  const builder = createBuilder($, fetch, notify, () => current, save, market => {
-    view.market = market;
+  const builder = createBuilder($, fetch, notify, () => current, save, () => {
     window.location.hash = '/output';
   });
   let current;
@@ -141,6 +140,13 @@ function createWorkspace({ document, window, fetch }) {
   $('#freeze').onclick = () => {
     frozen = frozen ? null : { data: current, series: structuredClone(series) };
     render();
+  };
+  $('#rule-market').onclick = event => {
+    const market = event.target.closest('[data-market]')?.dataset.market;
+    if (market && market !== view.market) {
+      view.market = market;
+      builder.open(market);
+    }
   };
   $('#market').onclick = event => {
     if (event.target.dataset.market) view.market = event.target.dataset.market;
